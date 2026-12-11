@@ -12,6 +12,7 @@ export * from "./ai";
 export * from "./aura";
 export * from "./auth";
 export * from "./bookings";
+export * from "./booking-rules";
 export * from "./cart";
 export * from "./catalog";
 export * from "./contact";
