@@ -517,6 +517,14 @@ const CRM_NAV: NavGroup = {
       permission: "customers.view",
     },
     {
+      // Booking length / notice rules by category (what the customer app
+      // offers as hours and what the server enforces).
+      label: "Booking Rules",
+      href: "/dashboard/crm/booking-rules",
+      icon: ClockIcon,
+      permission: "booking-rules.view",
+    },
+    {
       label: "Partners",
       href: "/dashboard/crm/partners",
       icon: UsersIcon,
