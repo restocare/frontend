@@ -1,0 +1,52 @@
+{
+  "name": "RestoCare Admin",
+  "short_name": "RC Admin",
+  "description": "RestoCare admin console: bookings, partners, CRM and dispatch.",
+  "id": "/dashboard",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "any",
+  "background_color": "#070b18",
+  "theme_color": "#070b18",
+  "lang": "en-IN",
+  "categories": ["business", "productivity"],
+  "icons": [
+    {
+      "src": "/admin-icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/admin-icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/admin-icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Bookings",
+      "url": "/dashboard/bookings",
+      "icons": [{ "src": "/admin-icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Dispatcher",
+      "url": "/dashboard/dispatcher",
+      "icons": [{ "src": "/admin-icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "CRM",
+      "url": "/dashboard/crm",
+      "icons": [{ "src": "/admin-icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

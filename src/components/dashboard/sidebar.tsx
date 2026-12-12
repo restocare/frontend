@@ -3,6 +3,7 @@
 import { Fragment, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { InstallAppButton } from "./install-app-button";
 import {
   AuraIcon,
   BagIcon,
@@ -1035,8 +1036,9 @@ export function Sidebar({
           })}
         </nav>
 
-        {/* Footer / logout */}
-        <div className="border-t border-border p-3">
+        {/* Footer: install as app (when the browser offers it), logout */}
+        <div className="space-y-1 border-t border-border p-3">
+          <InstallAppButton collapsed={collapsed} />
           <button
             type="button"
             onClick={onLogout}
