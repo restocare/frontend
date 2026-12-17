@@ -19,8 +19,9 @@ const titleCase = (s: string) => s.replace(/[-_]/g, " ").replace(/\b\w/g, (c) =>
 export function Topbar({ user, onToggleSidebar, onOpenMobile }: TopbarProps) {
   const name = user?.name?.trim() || user?.email || "Admin";
   const initial = name.charAt(0).toUpperCase();
-  // STAFF show their assigned RBAC role(s) ("Marketing"), admins their level.
-  const roleNames = user?.role === "STAFF" ? getRoleNames() : [];
+  // Panel staff show their assigned RBAC role(s) ("Marketing"); admins, who
+  // hold none, show their level.
+  const roleNames = getRoleNames();
   const roleLabel = roleNames.length
     ? roleNames.map(titleCase).join(" · ")
     : (user?.role ?? "ADMIN");

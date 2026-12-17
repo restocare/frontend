@@ -14,7 +14,6 @@ import { Toaster } from "sonner";
 import {
   Sidebar,
   firstAllowedRoute,
-  isTenantUser,
   routeAllowed,
 } from "@/src/components/dashboard/sidebar";
 import { Topbar } from "@/src/components/dashboard/topbar";
@@ -63,7 +62,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const { data: livePermissions } = useQuery({
     queryKey: ["me", "permissions"],
     queryFn: () => rbacApi.myPermissions(),
-    enabled: !!authed && !isTenantUser(),
+    enabled: !!authed,
     staleTime: 60_000,
     refetchOnWindowFocus: true,
   });
@@ -71,19 +70,13 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     if (livePermissions) setPermissions(livePermissions);
   }, [livePermissions]);
 
-  // Tenant (SaaS) users have no place in the admin panel — send them to their
-  // /real-estate section instead of rendering the console shell.
-  useEffect(() => {
-    if (authed && isTenantUser()) router.replace("/real-estate");
-  }, [authed, router]);
-
   // Panel users may only open pages their permissions grant — bounce deep
   // links to their first allowed page. Held until permissions are known
   // (stored from login, or freshly synced): acting on an empty list would
   // bounce a legitimate deep link during the first paint.
   const permissionsKnown = !!livePermissions || permissionsSnapshot() !== "";
   useEffect(() => {
-    if (permissionsKnown && authed && !isTenantUser() && !routeAllowed(pathname)) {
+    if (permissionsKnown && authed && !routeAllowed(pathname)) {
       const fallback = firstAllowedRoute();
       if (fallback !== pathname) router.replace(fallback);
     }

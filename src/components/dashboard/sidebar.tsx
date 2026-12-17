@@ -46,6 +46,7 @@ import {
   permissionsSnapshot,
   subscribePermissions,
 } from "@/src/lib/auth";
+import type { Role } from "@/src/api/auth";
 import type { ComponentType, SVGProps } from "react";
 
 type IconType = ComponentType<SVGProps<SVGSVGElement>>;
@@ -499,7 +500,7 @@ const CRM_NAV: NavGroup = {
     },
     {
       // Ad/call-centre lead sheet (marketing-leads module) — not the
-      // restaurant pipeline above, and not the real-estate leads section.
+      // restaurant pipeline above.
       label: "Leads",
       href: "/dashboard/leads",
       icon: PhoneIcon,
@@ -788,52 +789,6 @@ const ACCESS_NAV: NavGroup = {
   ],
 };
 
-// Multi-tenant SaaS platform (mounted at /real-estate). The platform-operator
-// features — dashboard, client/tenant management, AI training and audit logs —
-// are surfaced here in the panel as a SaaS dropdown so they're reachable
-// without entering the sub-app; the tenant-facing CRM modules keep their own
-// nav inside the /real-estate shell.
-// Every child is gated on "saas.view" so the whole SaaS tab is hidden unless a
-// role has been granted SaaS access (super admins hold "*"). Without the grant
-// the group has no visible children and drops out of the nav entirely.
-const REAL_ESTATE_NAV: NavGroup = {
-  label: "SaaS",
-  icon: BuildingIcon,
-  section: "business",
-  children: [
-    {
-      label: "Dashboard",
-      href: "/real-estate",
-      icon: GridIcon,
-      permission: "saas.view",
-    },
-    {
-      label: "Add Clients",
-      href: "/real-estate/client-management/add-clients",
-      icon: UsersIcon,
-      permission: "saas.view",
-    },
-    {
-      label: "Manage Clients",
-      href: "/real-estate/client-management/manage-clients",
-      icon: UsersIcon,
-      permission: "saas.view",
-    },
-    {
-      label: "AI Training",
-      href: "/real-estate/ai-training",
-      icon: MonitorIcon,
-      permission: "saas.view",
-    },
-    {
-      label: "Audit Logs",
-      href: "/real-estate/audit-logs",
-      icon: FileTextIcon,
-      permission: "saas.view",
-    },
-  ],
-};
-
 // Admins get the classic panel plus the full CRM and HR groups. STAFF members
 // get the CRM/HR sections plus any admin modules their roles grant — admin
 // entries WITHOUT a permission (Overview, Payments, Styling, …) stay
@@ -849,11 +804,11 @@ function buildNav(): NavEntry[] {
   // roles.view / staff.view. What a delegate can see and grant inside it is
   // scoped server-side to their own permissions, so handing over this module
   // never hands over the others with it.
-  const groups = [MY_SPACE_NAV, CRM_NAV, HR_PLAN_NAV, HR_NAV, REAL_ESTATE_NAV, ACCESS_NAV]
+  const groups = [MY_SPACE_NAV, CRM_NAV, HR_PLAN_NAV, HR_NAV, ACCESS_NAV]
     .filter(groupAllowed)
     .map((g) => ({ ...g, children: g.children.filter(allowed) }))
     .filter((g) => g.children.length > 0);
-  if (user?.role === "STAFF") {
+  if (isPanelStaff(user?.role)) {
     const staffAllowed = (leaf: NavLeaf) =>
       leaf.always === true || (!!leaf.permission && allowed(leaf));
     const adminEntries = ADMIN_NAV.map((entry) =>
@@ -909,25 +864,24 @@ function allowedLeaves(): NavLeaf[] {
 }
 
 /**
- * Where to land after login: admins get the overview; STAFF get their first
- * granted page (e.g. Analytics for an analytics+settings role).
+ * Where to land after login: admins get the overview; panel staff get their
+ * first granted page (e.g. Analytics for an analytics+settings role).
  */
 export function firstAllowedRoute(): string {
   const user = getStoredUser();
-  // Tenant (SaaS) users don't belong in the admin panel — send them straight
-  // into the /real-estate section, which is scoped to their tenant.
-  if (isTenantUser()) return "/real-estate";
-  if (user?.role !== "STAFF") return "/dashboard";
+  if (!isPanelStaff(user?.role)) return "/dashboard";
   return allowedLeaves()[0]?.href ?? "/dashboard";
 }
 
-// A tenant user is any signed-in account that is not a platform role
-// (ADMIN / SUPER_ADMIN / STAFF) — e.g. a multi-tenant CRM member.
-export function isTenantUser(): boolean {
-  const role = getStoredUser()?.role;
-  return (
-    !!role && role !== "ADMIN" && role !== "SUPER_ADMIN" && role !== "STAFF"
-  );
+/**
+ * Panel staff are every console sign-in that is not an admin. The backend
+ * admits an account on its RbacRole grants, not its SystemRole alone, so an
+ * employee can be STAFF or keep another role (a delivery partner who joined
+ * the team stays SERVICE_PROFESSIONAL for the partner app). Both are scoped
+ * by their grants exactly the same way here.
+ */
+export function isPanelStaff(role: Role | undefined): boolean {
+  return !!role && role !== "ADMIN" && role !== "SUPER_ADMIN";
 }
 
 /**
@@ -1063,7 +1017,6 @@ const EXACT_HREFS = new Set([
   "/dashboard",
   "/dashboard/crm",
   "/dashboard/tasks",
-  "/real-estate",
 ]);
 
 function leafActive(href: string, pathname: string): boolean {
