@@ -147,7 +147,6 @@ function isAdminPath(path: string): boolean {
   return (
     path === ADMIN_LOGIN_PATH ||
     path.startsWith("/dashboard") ||
-    path.startsWith("/real-estate") ||
     path.startsWith("/set-password")
   );
 }

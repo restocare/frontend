@@ -442,7 +442,7 @@ export const crmSalesApi = {
 /* ----------------------- Marketing leads (call centre) ------------------ */
 // The ad-sourced lead sheet behind /dashboard/leads. Gated by the
 // "marketing-leads" permission module — unrelated to crmSalesApi above
-// (restaurant pipeline) and to the real-estate leads section.
+// (restaurant pipeline).
 
 export type LeadMasterType =
   | "platforms"

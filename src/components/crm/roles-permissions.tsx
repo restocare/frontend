@@ -224,44 +224,6 @@ const MODULE_META: Record<
     bg: "rgba(251,146,60,0.12)",
     desc: "Platform credentials",
   },
-  // SaaS platform (the /real-estate section) — its feature modules, so a panel
-  // role can be granted access to each part of the SaaS app.
-  saas: {
-    icon: BuildingIcon,
-    color: "#6366f1",
-    bg: "rgba(99,102,241,0.12)",
-    desc: "SaaS · show the platform tab",
-  },
-  users: {
-    icon: UsersIcon,
-    color: "#4f7cff",
-    bg: "rgba(79,124,255,0.12)",
-    desc: "SaaS · platform users",
-  },
-  forms: {
-    icon: ClipboardIcon,
-    color: "#34d399",
-    bg: "rgba(52,211,153,0.12)",
-    desc: "SaaS · dynamic forms",
-  },
-  leads: {
-    icon: BriefcaseIcon,
-    color: "#22d3ee",
-    bg: "rgba(34,211,238,0.12)",
-    desc: "SaaS · lead management",
-  },
-  projects: {
-    icon: MapPinIcon,
-    color: "#fb923c",
-    bg: "rgba(251,146,60,0.12)",
-    desc: "SaaS · real-estate projects",
-  },
-  reports: {
-    icon: ChartIcon,
-    color: "#a78bfa",
-    bg: "rgba(167,139,250,0.12)",
-    desc: "SaaS · reports & analytics",
-  },
 };
 
 /* ── Parent tabs ──────────────────────────────────────────────────────────
@@ -269,6 +231,12 @@ const MODULE_META: Record<
    same way it appears to the user. Every backend module is listed exactly once;
    anything the backend adds later that isn't mapped falls into "Other modules"
    so it is never hidden from this screen. */
+
+// Modules of the retired real-estate SaaS section. The backend catalog still
+// lists them (existing grants are harmless), but there is nothing left in the
+// console to grant, so they are kept off this screen rather than surfacing
+// under "Other modules".
+const RETIRED_MODULES = new Set(["saas", "users", "forms", "leads", "projects", "reports"]);
 
 const MODULE_GROUPS: {
   id: string;
@@ -369,19 +337,11 @@ const MODULE_GROUPS: {
     modules: ["roles", "staff"],
   },
   {
-    id: "saas",
-    label: "Real Estate (SaaS)",
-    desc: "The platform section and its feature modules",
-    icon: BuildingIcon,
-    modules: [
-      "saas",
-      "users",
-      "forms",
-      "leads",
-      "projects",
-      "reports",
-      "configure",
-    ],
+    id: "platform",
+    label: "Platform",
+    desc: "Platform credentials & integrations",
+    icon: WrenchIcon,
+    modules: ["configure"],
   },
 ];
 
@@ -964,7 +924,9 @@ export function RolesPermissionsPanel() {
       return { group, mods };
     }).filter((s) => s.mods.length > 0);
 
-    const leftovers = catalog.filter((m) => !taken.has(m.module));
+    const leftovers = catalog.filter(
+      (m) => !taken.has(m.module) && !RETIRED_MODULES.has(m.module),
+    );
     if (leftovers.length) {
       sections.push({
         group: {

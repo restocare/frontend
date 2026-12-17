@@ -16,7 +16,6 @@ test("robots.ts disallows old and new private sections", () => {
     "/delete-account",
     "/payment/*",
     "/api/*",
-    "/real-estate",
     "/cart",
     "/checkout",
     "/account/",
@@ -25,10 +24,3 @@ test("robots.ts disallows old and new private sections", () => {
   }
 });
 
-test("real-estate layout is noindex, nofollow and keeps its title", () => {
-  const src = read("app/real-estate/layout.tsx");
-  assert.match(src, /export const metadata: Metadata/);
-  assert.match(src, /title:\s*"Real Estate — AI Sales Agent"/);
-  assert.match(src, /robots:\s*\{[^}]*index:\s*false/);
-  assert.match(src, /robots:\s*\{[^}]*follow:\s*false/);
-});

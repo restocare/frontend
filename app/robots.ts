@@ -12,7 +12,6 @@ export default function robots(): MetadataRoute.Robots {
         "/delete-account",
         "/payment/*",
         "/api/*",
-        "/real-estate",
         "/cart",
         "/checkout",
         "/account/",
