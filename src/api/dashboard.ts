@@ -68,6 +68,10 @@ export interface AdminBooking {
   /** GST split — null on bookings taken before tax was stored server-side. */
   baseAmount: number | null;
   taxAmount: number | null;
+  /** List price, pre-tax and pre-coupon. Null on bookings from before the coupon split. */
+  grossAmount?: number | null;
+  /** The coupon's rupee value; 0 or null = no coupon. */
+  discountAmount?: number | null;
   status: AdminBookingStatus;
   paymentMode: string;
   /** Partner tapped "Payment received" in the app — customer's money confirmed
