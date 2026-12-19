@@ -87,6 +87,20 @@ const PERIOD_STYLES: Record<string, string> = {
 };
 
 /** "19:00" → "7:00 PM"; tolerates the "24:00" midnight end our slots use. */
+/**
+ * The coupon's percentage, from the pre-tax prices: list price vs what the
+ * customer was charged before GST. Null when no coupon was used (or the row is
+ * older than the coupon split), so the badge and the detail rows stay hidden.
+ */
+function discountPercentOf(
+  b: Pick<AdminBooking, "grossAmount" | "discountAmount" | "baseAmount">,
+): number | null {
+  const gross = b.grossAmount ?? 0;
+  if (!(gross > 0) || !((b.discountAmount ?? 0) > 0) || b.baseAmount == null) return null;
+  const pct = Math.round(((gross - b.baseAmount) / gross) * 100);
+  return pct > 0 ? pct : null;
+}
+
 /** Total booked time: 300 → "5 h", 330 → "5 h 30 min", 45 → "45 min". */
 function formatTotalTime(minutes: number | null | undefined): string | null {
   if (!minutes || minutes <= 0) return null;
@@ -929,6 +943,14 @@ export function BookingsView() {
                                   incl. GST ₹
                                   {b.taxAmount.toLocaleString("en-IN")}
                                 </div>
+                              )}
+                              {discountPercentOf(b) != null && (
+                                <span
+                                  className="mt-0.5 inline-flex w-fit items-center rounded-full bg-success/10 px-2 py-0.5 text-[11px] font-semibold text-success"
+                                  title={`List price ₹${b.grossAmount!.toLocaleString("en-IN")} · discount ₹${b.discountAmount!.toLocaleString("en-IN")}`}
+                                >
+                                  {discountPercentOf(b)}% off
+                                </span>
                               )}
                             </td>
                             <td className="px-5 py-3">
@@ -2423,6 +2445,17 @@ function BookingDetailsRow({ booking: b }: { booking: AdminBooking }) {
             <Detail label="Amount paid">
               ₹{b.amount.toLocaleString("en-IN")}
             </Detail>
+            {discountPercentOf(b) != null && (
+              <>
+                <Detail label="List price (pre-GST)">
+                  ₹{b.grossAmount!.toLocaleString("en-IN")}
+                </Detail>
+                <Detail label="Discount">
+                  {discountPercentOf(b)}% off — ₹
+                  {b.discountAmount!.toLocaleString("en-IN")}
+                </Detail>
+              </>
+            )}
             <Detail label="Base (pre-GST)">
               {b.baseAmount != null
                 ? `₹${b.baseAmount.toLocaleString("en-IN")}`
