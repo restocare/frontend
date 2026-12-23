@@ -32,7 +32,15 @@ import {
 } from "@/src/api/api";
 import { ApiError, API_BASE_URL, getToken } from "@/src/api/apiClient";
 import { hasPermission } from "@/src/lib/auth";
-import { gstLabel, gstOnFee, platformFeeFor, round2, taxOnBase } from "@/src/lib/booking-v2/pricing";
+import {
+  endsAtNight,
+  gstLabel,
+  gstOnFee,
+  nightChargeFor,
+  platformFeeFor,
+  round2,
+  taxOnBase,
+} from "@/src/lib/booking-v2/pricing";
 import { usePricingRates } from "@/src/lib/booking-v2/use-pricing-rates";
 import {
   fetchPlaceSuggestions,
@@ -1631,6 +1639,21 @@ function LocationSearchField({
  * backend, so a manual booking is priced exactly like an app one (the total is
  * previewed here so the admin isn't surprised by it).
  */
+/** "HH:mm" → minutes since midnight; NaN for anything else. */
+function clockMinutes(hhmm: string): number {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm.trim());
+  return m ? Number(m[1]) * 60 + Number(m[2]) : NaN;
+}
+
+/** Length of a start–end window in minutes; one ending before it starts runs past midnight. Null when unreadable. */
+function windowMinutes(start: string, end: string): number | null {
+  const s = clockMinutes(start);
+  const e = clockMinutes(end);
+  if (Number.isNaN(s) || Number.isNaN(e)) return null;
+  const minutes = e <= s ? e + 24 * 60 - s : e - s;
+  return minutes > 0 ? minutes : null;
+}
+
 function NewBookingModal({
   onClose,
   onDone,
@@ -1712,27 +1735,58 @@ function NewBookingModal({
   };
 
   // Picking a service (or one of its shifts) pre-fills the price, which is what
-  // the admin would otherwise have to look up. It stays editable.
+  // the admin would otherwise have to look up. It stays editable. In a category
+  // booked by the hour the price is hours × the hourly rate (see below), never
+  // the bare rate: RC-2425 went out at ₹149 for an 11-hour chef that way.
   const chooseService = (id: string) => {
     setServiceId(id);
     setVariantId("");
+    setAmountEdited(false);
     const svc = services?.find((s) => String(s.serviceId) === id);
-    if (svc?.basePrice != null) setBaseAmount(String(svc.basePrice));
+    if (svc && !svc.hourly && svc.basePrice != null) setBaseAmount(String(svc.basePrice));
   };
   const chooseVariant = (id: string) => {
     setVariantId(id);
+    setAmountEdited(false);
     const v = selectedService?.variants.find((x) => String(x.variantId) === id);
-    if (v?.price != null) setBaseAmount(String(v.price));
+    if (selectedService && !selectedService.hourly && v?.price != null) {
+      setBaseAmount(String(v.price));
+    }
   };
 
+  // Hourly staff: the rate per hour × the window, following the times as they
+  // change, exactly as the customer app and the server's list-price floor work
+  // it out. A figure the admin typed wins until the service is changed.
+  const [amountEdited, setAmountEdited] = useState(false);
+  const minutes = windowMinutes(startTime, endTime);
+  const hourlyRate = selectedService?.hourly ? (selectedService.basePrice ?? null) : null;
+  const hourlyBase =
+    hourlyRate != null && hourlyRate > 0 && minutes != null ? round2((hourlyRate * minutes) / 60) : null;
+  const amountShown = hourlyBase != null && !amountEdited ? String(hourlyBase) : baseAmount;
+
   // Previewed the way the server prices one booking: GST under the live model
-  // (whole base, or the commission only) plus the platform fee and GST on it.
+  // (whole base, or the commission only) plus the platform fee, the night
+  // conveyance on a window ending late, and GST on both.
   const rates = usePricingRates();
-  const base = Number(baseAmount);
+  const base = Number(amountShown);
   const validAmount = Number.isFinite(base) && base > 0;
   const platformFee = validAmount ? platformFeeFor(rates, 1) : 0;
-  const tax = validAmount ? round2(taxOnBase(base, rates) + gstOnFee(platformFee, rates)) : 0;
-  const total = validAmount ? round2(base + platformFee + tax) : 0;
+  const startMin = clockMinutes(startTime);
+  const endMin = endTime ? clockMinutes(endTime) : NaN;
+  const nightCharge =
+    validAmount && !Number.isNaN(startMin) && !Number.isNaN(endMin)
+      ? nightChargeFor(rates, endsAtNight(startMin, endMin <= startMin ? endMin + 24 * 60 : endMin, rates), 1)
+      : 0;
+  const tax = validAmount
+    ? round2(taxOnBase(base, rates) + gstOnFee(platformFee + nightCharge, rates))
+    : 0;
+  const total = validAmount ? round2(base + platformFee + nightCharge + tax) : 0;
+  const hourlyHint =
+    hourlyRate != null && hourlyRate > 0
+      ? minutes != null
+        ? `₹${hourlyRate.toLocaleString("en-IN")}/hour × ${round2(minutes / 60)} h`
+        : `₹${hourlyRate.toLocaleString("en-IN")}/hour — set the start and end time`
+      : null;
 
   const digits = mobile.replace(/\D/g, "");
   const customerOk =
@@ -2000,13 +2054,17 @@ function NewBookingModal({
                 required
                 hint={
                   validAmount
-                    ? `+ ${platformFee > 0 ? `₹${platformFee.toLocaleString("en-IN")} platform fee + ` : ""}₹${tax.toLocaleString("en-IN")} ${gstLabel(rates)} = ₹${total.toLocaleString("en-IN")} payable`
-                    : `${gstLabel(rates)}${rates.platformFeeRupees > 0 ? " and the platform fee are" : " is"} added on top.`
+                    ? `${hourlyHint ? `${hourlyHint} · ` : ""}+ ${platformFee > 0 ? `₹${platformFee.toLocaleString("en-IN")} platform fee + ` : ""}${nightCharge > 0 ? `₹${nightCharge.toLocaleString("en-IN")} night conveyance + ` : ""}₹${tax.toLocaleString("en-IN")} ${gstLabel(rates)} = ₹${total.toLocaleString("en-IN")} payable`
+                    : hourlyHint ??
+                      `${gstLabel(rates)}${rates.platformFeeRupees > 0 ? " and the platform fee are" : " is"} added on top.`
                 }
               >
                 <input
-                  value={baseAmount}
-                  onChange={(e) => setBaseAmount(e.target.value)}
+                  value={amountShown}
+                  onChange={(e) => {
+                    setBaseAmount(e.target.value);
+                    setAmountEdited(true);
+                  }}
                   inputMode="decimal"
                   placeholder="1000"
                   className={inputClass}
