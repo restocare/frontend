@@ -364,6 +364,8 @@ export interface BookableService {
   categoryId: number | null;
   category: string | null;
   basePrice: number | null;
+  /** Booked by the hour: `basePrice` is the rate per hour, so the price is hours × rate. */
+  hourly: boolean;
   variants: { variantId: number; name: string; price: number | null }[];
 }
 
