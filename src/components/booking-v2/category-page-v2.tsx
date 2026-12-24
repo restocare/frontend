@@ -20,7 +20,8 @@ import {
 import { useCurrentLocation } from "@/src/lib/location";
 import { categoryUsesSlots } from "@/src/lib/slot-categories";
 import { formatInr } from "@/src/lib/booking-v2/pricing";
-import { MAX_MINUTES, minShiftMinutes } from "@/src/lib/booking-v2/schedule";
+import { minShiftMinutes } from "@/src/lib/booking-v2/schedule";
+import { useBookingRules, type HourlyRules } from "@/src/lib/booking-v2/use-booking-rules";
 import { hourlyRate, saveDraft, startDraft } from "@/src/lib/booking-v2/draft";
 import { isCleaningCategory } from "@/src/lib/booking-v2/cleaning";
 import { useDeepCleaningFlow } from "@/src/lib/deep-cleaning-flow";
@@ -155,18 +156,20 @@ export function CategoryPageV2({ fallback }: { fallback: ReactNode }) {
   // Banner price anchor: the cheapest hourly rate, and the cheapest whole
   // booking (rate × that service's minimum hours) so the real minimum spend
   // is visible up front, not first on the review step.
+  // The live rules (CRM → Booking Rules) this category is booked under.
+  const rules = useBookingRules(categoryId);
   const { fromRate, minBooking, minHours } = useMemo(() => {
     const priced = services
-      .map((s) => ({ rate: hourlyRate(s), hours: minShiftMinutes(s.variants) / 60 }))
+      .map((s) => ({ rate: hourlyRate(s), hours: minShiftMinutes(s.variants, rules.minMinutes) / 60 }))
       .filter((p) => p.rate > 0);
     return {
       fromRate: priced.length ? Math.min(...priced.map((p) => p.rate)) : 0,
       minBooking: priced.length
         ? priced.reduce((best, p) => (p.rate * p.hours < best.rate * best.hours ? p : best))
         : null,
-      minHours: Math.min(...services.map((s) => minShiftMinutes(s.variants) / 60)),
+      minHours: Math.min(...services.map((s) => minShiftMinutes(s.variants, rules.minMinutes) / 60)),
     };
-  }, [services]);
+  }, [services, rules.minMinutes]);
 
   // Deep Cleaning has its own switch (NEXT_PUBLIC_DEEP_CLEANING_FLOW): 2 shows the
   // new page, 1 keeps production's. Other non-hourly categories always keep flow 1.
@@ -256,6 +259,7 @@ export function CategoryPageV2({ fallback }: { fallback: ReactNode }) {
                     <HourlyServiceCard
                       key={service.serviceId}
                       service={service}
+                      rules={rules}
                       eager={i < 3}
                       emoji={emojiForCategory(category.name)}
                       open={openId === service.serviceId}
@@ -282,7 +286,7 @@ export function CategoryPageV2({ fallback }: { fallback: ReactNode }) {
             {hasCategoryFaqs ? null : (
               <FaqSection
                 intro={`Everything about booking a ${categoryNoun(category.name)} by the hour.`}
-                faqs={hourlyFaqs(categoryNoun(category.name), minHours)}
+                faqs={hourlyFaqs(categoryNoun(category.name), minHours, rules)}
               />
             )}
             <CategoryFaqSlot />
@@ -295,6 +299,7 @@ export function CategoryPageV2({ fallback }: { fallback: ReactNode }) {
 
 function HourlyServiceCard({
   service,
+  rules,
   eager,
   emoji,
   open,
@@ -302,6 +307,7 @@ function HourlyServiceCard({
   onBook,
 }: {
   service: CategoryTreeService;
+  rules: HourlyRules;
   eager: boolean;
   emoji: string;
   open: boolean;
@@ -309,7 +315,7 @@ function HourlyServiceCard({
   onBook: () => void;
 }) {
   const rate = hourlyRate(service);
-  const minHrs = minShiftMinutes(service.variants) / 60;
+  const minHrs = minShiftMinutes(service.variants, rules.minMinutes) / 60;
   // Whole sentences only: a short summary on the card, the rest on demand.
   const details = cleanDescription(service.description, service.name);
   const summary = summarizeDescription(details);
@@ -357,7 +363,7 @@ function HourlyServiceCard({
             <ClockGlyph className="h-3.5 w-3.5" /> Custom hours
           </span>
           <span className="inline-flex items-center gap-1 rounded-md bg-gray-50 px-2 py-1">
-            {minHrs}–{MAX_MINUTES / 60} hrs per booking
+            {minHrs}–{rules.maxMinutes / 60} hrs per booking
           </span>
         </div>
 

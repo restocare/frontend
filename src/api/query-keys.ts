@@ -81,6 +81,7 @@ export const queryKeys = {
   contactSubmissions: (search: string) => ["contacts", search] as const,
   configure: ["configure"] as const,
   pricingRates: ["pricing", "rates"] as const,
+  bookingRules: ["booking-rules", "public"] as const,
   customerNotifications: ["dispatcher", "customer-notifications"] as const,
   paymentEvents: (outcome: string) => ["dispatcher", "payments", outcome] as const,
   taxInvoices: (search: string) => ["tax-invoices", search] as const,

@@ -23,14 +23,14 @@ export const DAY_END = 24 * 60;
 export const END_LIMIT = DAY_END + DAY_START;
 export const DAYS_AHEAD = 7;
 /**
- * Notice before a start, in minutes: now + 2 hours, rounded to the NEAREST
- * hour (12:29 → 2 PM, 12:30 → 3 PM). The server allows what this can offer:
- * 1 hour 30 minutes.
+ * The notice the server required before the rules were editable (CRM →
+ * Booking Rules), in minutes and in words. The live figure comes from
+ * useBookingRules(); these are the fallback until it arrives.
  */
-export const SAME_DAY_LEAD = 120;
-/** The notice the server actually requires (booking-lead-time.ts), in minutes and in words. */
 export const SERVER_NOTICE_MINUTES = 90;
 export const NOTICE_LABEL = "1 hour 30 minutes";
+/** The old checkout's same-day lead (now + 2 hours, on the hour); the new flow uses earliestStart(). */
+export const SAME_DAY_LEAD = 120;
 
 /**
  * Would the server still accept this start? Checked again just before a
@@ -38,12 +38,27 @@ export const NOTICE_LABEL = "1 hour 30 minutes";
  * (12:29 offers 2 PM, 91 minutes away) and the page may have been open a
  * while. A minute of margin covers the seconds the clock does not carry.
  */
-export function startStillAccepted(dateISO: string, startMin: number, clock: Clock): boolean {
+export function startStillAccepted(
+  dateISO: string,
+  startMin: number,
+  clock: Clock,
+  noticeMinutes: number = SERVER_NOTICE_MINUTES,
+): boolean {
   if (dateISO > clock.dateISO) return true;
   if (dateISO < clock.dateISO) return false;
-  return startMin - clock.minutes >= SERVER_NOTICE_MINUTES + 1;
+  return startMin - clock.minutes >= noticeMinutes + 1;
 }
-/** Shortest and longest booking, whatever the variants say: 7 to 12 hours. The server refuses shorter. */
+
+/** "1 hour 30 minutes", "2 hours", "45 minutes": a notice in words. */
+export function noticeLabel(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  const parts: string[] = [];
+  if (h) parts.push(`${h} hour${h === 1 ? "" : "s"}`);
+  if (m || !h) parts.push(`${m} minute${m === 1 ? "" : "s"}`);
+  return parts.join(" ");
+}
+/** Shortest and longest booking before the rules were editable: 7 to 12 hours. Fallbacks for useBookingRules(). */
 export const MIN_MINUTES = 7 * 60;
 export const MAX_MINUTES = 12 * 60;
 
@@ -106,10 +121,18 @@ export function fmtEndTime(minutes: number): string {
   return minutes > DAY_END ? `${fmtTime(minutes)} next day` : fmtTime(minutes);
 }
 
-export function earliestStart(dateISO: string, clock: Clock): number {
+/**
+ * The first start offered today: the first step at least a minute past the
+ * notice (12:29 with 90 minutes' notice → 2 PM; 12:30 → 3 PM). Other days
+ * start at 6 AM.
+ */
+export function earliestStart(
+  dateISO: string,
+  clock: Clock,
+  noticeMinutes: number = SERVER_NOTICE_MINUTES,
+): number {
   if (dateISO !== clock.dateISO) return DAY_START;
-  const soonest =
-    Math.round((clock.minutes + SAME_DAY_LEAD) / STEP_MINUTES) * STEP_MINUTES;
+  const soonest = Math.ceil((clock.minutes + noticeMinutes + 1) / STEP_MINUTES) * STEP_MINUTES;
   return Math.max(DAY_START, soonest);
 }
 
@@ -128,8 +151,13 @@ export function timeOptions(from: number, to: number): number[] {
   return out;
 }
 
-export function dayIsBookable(dateISO: string, minMinutes: number, clock: Clock): boolean {
-  return earliestStart(dateISO, clock) <= latestStart(minMinutes);
+export function dayIsBookable(
+  dateISO: string,
+  minMinutes: number,
+  clock: Clock,
+  noticeMinutes: number = SERVER_NOTICE_MINUTES,
+): boolean {
+  return earliestStart(dateISO, clock, noticeMinutes) <= latestStart(minMinutes);
 }
 
 /** Minutes a shift variant lasts, from its name, or null for week-long ones. */
@@ -138,12 +166,12 @@ export function shiftMinutes(name: string): number | null {
   return durationHours && durationHours > 0 ? durationHours * 60 : null;
 }
 
-/** The shortest variant, floored at `MIN_MINUTES`; `MIN_MINUTES` when none states one. */
-export function minShiftMinutes(variants: { name: string }[]): number {
+/** The shortest variant, floored at the rules' minimum (`floor`); the floor when none states one. */
+export function minShiftMinutes(variants: { name: string }[], floor: number = MIN_MINUTES): number {
   const mins = variants
     .map((v) => shiftMinutes(v.name))
     .filter((m): m is number => m != null);
-  return mins.length ? Math.max(MIN_MINUTES, Math.min(...mins)) : MIN_MINUTES;
+  return mins.length ? Math.max(floor, Math.min(...mins)) : floor;
 }
 
 /** The window a shift variant's name states, e.g. "(11 AM – 4 PM)". */
@@ -198,10 +226,12 @@ export function validateRange(
   minMinutes: number,
   dateISO: string,
   clock: Clock,
+  maxMinutes: number = MAX_MINUTES,
+  noticeMinutes: number = SERVER_NOTICE_MINUTES,
 ): RangeProblem {
   if (end - start < minMinutes) return "too-short";
-  if (end - start > MAX_MINUTES) return "too-long";
-  if (start < earliestStart(dateISO, clock)) return "passed";
+  if (end - start > maxMinutes) return "too-long";
+  if (start < earliestStart(dateISO, clock, noticeMinutes)) return "passed";
   return "ok";
 }
 

@@ -242,6 +242,10 @@ export function StepReview({ draft, update, goTo, leave }: StepProps) {
       // ids then ride on every booking, which the server creates already paid.
       let paid: PaidWith | null = null;
       if (payment === "RAZORPAY") {
+        // First ask the server whether it would accept every booking as it
+        // will be sent, so a rule this page did not know refuses it with
+        // nothing paid, not after the payment.
+        for (const payload of payloads) await bookingApi.validate(payload);
         const ok = await loadRazorpayScript();
         if (!ok) throw new Error("Could not load the payment gateway. Please try again.");
         const order = await paymentsApi.createOrder(bill.total, "INR");

@@ -606,10 +606,28 @@ function StepCartReview({ cart, update, setQuantity, goTo, backToCategory, onDon
     try {
       const lines = cart.lines;
 
+      // Every booking of this checkout carries the same key, so a "once per
+      // checkout" platform fee is charged on the first of them only.
+      const checkoutKey = newCheckoutKey();
+      const unpaidPayloads = buildCartPayloads(
+        { ...cart, paymentMode: payment === "RAZORPAY" ? "RAZORPAY" : "COD" },
+        Number(user.id),
+        applied,
+      ).map((p) => ({ ...p, checkoutKey }));
+
       // Pay online: take and verify the payment first. Nothing is booked yet,
       // so a cancelled or failed payment leaves no booking behind.
       let paid: PaidWith | null = null;
       if (payment === "RAZORPAY") {
+        // Before any money moves, ask the server whether it would accept each
+        // booking as it will be sent: a rule this page did not know refuses
+        // it here, with nothing paid.
+        try {
+          for (const p of unpaidPayloads) await bookingApi.validate(p);
+        } catch (e) {
+          setError(`${messageOf(e, "This booking cannot be made right now.")} Nothing has been charged.`);
+          return;
+        }
         try {
           if (!(await loadRazorpayScript())) throw new Error("Could not load the payment gateway.");
           const order = await paymentsApi.createOrder(bill.total, "INR");
@@ -628,15 +646,9 @@ function StepCartReview({ cart, update, setQuantity, goTo, backToCategory, onDon
         }
       }
 
-      // Every booking of this checkout carries the same key, so a "once per
-      // checkout" platform fee is charged on the first of them only; a paid
-      // checkout also carries the signed ids, so each is created already paid.
-      const checkoutKey = newCheckoutKey();
-      const payloads = buildCartPayloads(
-        { ...cart, paymentMode: paid ? "RAZORPAY" : "COD" },
-        Number(user.id),
-        applied,
-      ).map((p) => ({ ...p, checkoutKey, ...(paid ?? {}) }));
+      // A paid checkout also carries the signed ids, so each booking is
+      // created already paid.
+      const payloads = unpaidPayloads.map((p) => ({ ...p, ...(paid ?? {}) }));
 
       // One booking per line. Keep going after a failure so one bad line
       // doesn't block the others, and report exactly what happened.

@@ -10,7 +10,8 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { DAYS_AHEAD, MAX_MINUTES, NOTICE_LABEL } from "@/src/lib/booking-v2/schedule";
+import { DAYS_AHEAD, noticeLabel } from "@/src/lib/booking-v2/schedule";
+import { FALLBACK_RULES, type HourlyRules } from "@/src/lib/booking-v2/use-booking-rules";
 import { ChevronDownIcon } from "@/src/components/icons";
 
 export const WHATSAPP_URL = "https://wa.me/919953532995";
@@ -243,15 +244,15 @@ export function hourlySteps(noun: string): Step[] {
 }
 
 /** FAQ for the hourly categories, built from the booking rules. */
-export function hourlyFaqs(noun: string, minHours: number): Faq[] {
+export function hourlyFaqs(noun: string, minHours: number, rules: HourlyRules = FALLBACK_RULES): Faq[] {
   return [
     {
       q: "How many hours can I book?",
-      a: `Between ${minHours} and ${MAX_MINUTES / 60} hours in one booking, in one-hour steps. You pick the start and end time.`,
+      a: `Between ${minHours} and ${rules.maxMinutes / 60} hours in one booking, in one-hour steps. You pick the start and end time.`,
     },
     {
       q: "How far ahead can I book?",
-      a: `Any day in the next ${DAYS_AHEAD} days. The start time needs at least ${NOTICE_LABEL}' notice.`,
+      a: `Any day in the next ${DAYS_AHEAD} days. The start time needs at least ${noticeLabel(rules.noticeMinutes)}' notice.`,
     },
     {
       q: "How is the price worked out?",
