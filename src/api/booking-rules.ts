@@ -62,3 +62,48 @@ export const bookingRulesApi = {
       `/v1/admin/booking-rules/categories/${categoryId}`,
     ),
 };
+
+/** The rules a category is judged by, as GET /v1/booking-rules (public) states them. */
+export interface PublicCategoryRule {
+  categoryId: number;
+  name: string;
+  parentId: number | null;
+  hourly: boolean;
+  minMinutes: number;
+  maxMinutes: number;
+  defaultMinutes: number;
+  noticeMinutes: number;
+  stepMinutes: number;
+}
+
+export interface PublicBookingRules {
+  defaults: BookingRuleDefaults;
+  categories: PublicCategoryRule[];
+}
+
+const positiveMinutes = (v: unknown): v is number =>
+  typeof v === "number" && Number.isFinite(v) && v > 0;
+
+function isPublicBookingRules(raw: unknown): raw is PublicBookingRules {
+  const d = (raw as PublicBookingRules | null)?.defaults;
+  return (
+    !!d &&
+    positiveMinutes(d.minMinutes) &&
+    positiveMinutes(d.maxMinutes) &&
+    typeof d.noticeMinutes === "number" &&
+    Array.isArray((raw as PublicBookingRules).categories)
+  );
+}
+
+export const publicBookingRulesApi = {
+  /**
+   * GET /v1/booking-rules — public, cached a minute behind the admin's save.
+   * The storefront offers only what these allow; the server enforces them on
+   * every booking regardless.
+   */
+  get: async (): Promise<PublicBookingRules> => {
+    const res = await apiClient.get<{ data?: unknown }>("/v1/booking-rules", { skipAuth: true });
+    if (!isPublicBookingRules(res?.data)) throw new Error("Booking rules: unexpected response");
+    return res.data;
+  },
+};

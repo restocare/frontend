@@ -59,6 +59,7 @@ import {
   taxOnBase,
 } from "@/src/lib/booking-v2/pricing";
 import { usePricingRates } from "@/src/lib/booking-v2/use-pricing-rates";
+import { useBookingRules } from "@/src/lib/booking-v2/use-booking-rules";
 import { trackEvent, trackPurchaseOnce } from "@/lib/meta";
 import { useCleaningCart, type CartLine } from "@/src/lib/booking-v2/cleaning-cart";
 import { hourlyRate } from "@/src/lib/booking-v2/draft";
@@ -66,9 +67,8 @@ import {
   END_LIMIT,
   fmtEndTime,
   DAY_START,
-  MAX_MINUTES,
   clockNow,
-  NOTICE_LABEL,
+  noticeLabel,
   startStillAccepted,
   dayIsBookable,
   earliestStart,
@@ -77,7 +77,6 @@ import {
   fmtTime,
   getDays,
   latestStart,
-  MIN_MINUTES,
   minShiftMinutes,
   monthShort,
   pickShiftVariant,
@@ -355,11 +354,20 @@ export function CategoryCheckout() {
   // State, so a start that has gone stale can be refreshed to the real time.
   const [clock, setClock] = useState(clockNow);
   const days = useMemo(() => getDays(), []);
+  // The live rules (CRM → Booking Rules) for this category: shortest and
+  // longest booking, and the notice. Read here so the hours offered are the
+  // hours the server accepts — with pay-first checkout a refusal would come
+  // after the payment.
+  const rules = useBookingRules(categoryId);
+  const notice = rules.noticeMinutes;
   // Hourly: the longest minimum among the people booked. Fixed: one job slot.
   const minMinutes = hourly
-    ? Math.max(MIN_MINUTES, ...lines.map((l) => minShiftMinutes(servicesById.get(l.serviceId)?.variants ?? [])))
+    ? Math.max(
+        rules.minMinutes,
+        ...lines.map((l) => minShiftMinutes(servicesById.get(l.serviceId)?.variants ?? [], rules.minMinutes)),
+      )
     : FIXED_JOB_MINUTES;
-  const instantOk = dayIsBookable(clock.dateISO, minMinutes, clock);
+  const instantOk = dayIsBookable(clock.dateISO, minMinutes, clock, notice);
   const [modeWanted, setMode] = useState<WhenMode>("instant");
   const mode: WhenMode = modeWanted === "instant" && !instantOk ? "schedule" : modeWanted;
   const [picked, setPicked] = useState<Picked>({});
@@ -367,10 +375,10 @@ export function CategoryCheckout() {
   const date =
     mode === "instant"
       ? clock.dateISO
-      : picked.date && dayIsBookable(picked.date, minMinutes, clock)
+      : picked.date && dayIsBookable(picked.date, minMinutes, clock, notice)
         ? picked.date
-        : (days.find((d) => dayIsBookable(d.value, minMinutes, clock))?.value ?? days[0].value);
-  const earliest = earliestStart(date, clock);
+        : (days.find((d) => dayIsBookable(d.value, minMinutes, clock, notice))?.value ?? days[0].value);
+  const earliest = earliestStart(date, clock, notice);
   const latest = latestStart(minMinutes);
   // Instant fixed-price jobs ask nothing: today, at the earliest start.
   // Everyone else picks a start (default: the earliest today, 11 AM ahead).
@@ -382,7 +390,7 @@ export function CategoryCheckout() {
         latest,
       );
   const minHours = minMinutes / 60;
-  const maxEnd = Math.min(start + MAX_MINUTES, END_LIMIT);
+  const maxEnd = Math.min(start + Math.max(rules.maxMinutes, minMinutes), END_LIMIT);
   const end = hourly
     ? Math.min(Math.max(snapToStep(picked.end ?? start + minMinutes), start + minMinutes), maxEnd)
     : start + FIXED_JOB_MINUTES;
@@ -611,10 +619,10 @@ export function CategoryCheckout() {
     // have been open a while. Re-check it now, before any money moves, and move
     // to the next time available rather than refuse the booking after payment.
     const nowClock = clockNow();
-    if (!startStillAccepted(date, start, nowClock)) {
+    if (!startStillAccepted(date, start, nowClock, notice)) {
       setClock(nowClock);
       setError(
-        `That start time is now too close (we need ${NOTICE_LABEL}' notice). Your time has moved to the next one available. Check the bill, then place the order again.`,
+        `That start time is now too close (we need ${noticeLabel(notice)}' notice). Your time has moved to the next one available. Check the bill, then place the order again.`,
       );
       return;
     }

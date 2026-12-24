@@ -9,10 +9,10 @@
 import { useEffect, useMemo, useRef } from "react";
 import { formatInr, gstLabel, nightChargeLabel } from "@/src/lib/booking-v2/pricing";
 import { usePricingRates } from "@/src/lib/booking-v2/use-pricing-rates";
+import { useBookingRules } from "@/src/lib/booking-v2/use-booking-rules";
 import {
   DAY_END,
   DAY_START,
-  MAX_MINUTES,
   clockNow,
   dayIsBookable,
   earliestStart,
@@ -110,15 +110,21 @@ export function StepTime({ draft, update, goTo, leave }: StepProps) {
   // Snapshot "now" once so the day and slot filtering stays stable.
   const clock = useMemo(() => clockNow(), []);
   const days = useMemo(() => getDays(), []);
-  const { minMinutes, rate } = draft;
+  const { rate } = draft;
   const fixed = isFixedDraft(draft);
   const week = isWeekDraft(draft);
   const dayCount = draftDays(draft);
+  // The live rules (CRM → Booking Rules): a draft saved under older rules
+  // still has to fit the ones the server judges it by now.
+  const rules = useBookingRules(draft.categoryId);
+  const notice = rules.noticeMinutes;
+  const minMinutes = fixed || week ? draft.minMinutes : Math.max(draft.minMinutes, rules.minMinutes);
+  const maxMinutes = Math.max(rules.maxMinutes, minMinutes);
   // A week's hours are fixed, so its first day must still have its start ahead.
   const canStart = useMemo(
     () => (iso: string) =>
-      week ? earliestStart(iso, clock) <= draft.start : dayIsBookable(iso, minMinutes, clock),
-    [week, draft.start, minMinutes, clock],
+      week ? earliestStart(iso, clock, notice) <= draft.start : dayIsBookable(iso, minMinutes, clock, notice),
+    [week, draft.start, minMinutes, clock, notice],
   );
 
   // Derived, never stored: the stored pick may have slipped into the past.
@@ -128,11 +134,11 @@ export function StepTime({ draft, update, goTo, leave }: StepProps) {
     return days.find((d) => canStart(d.value))?.value ?? draft.date;
   }, [days, draft.date, canStart]);
 
-  const earliest = earliestStart(date, clock);
+  const earliest = earliestStart(date, clock, notice);
   const latest = latestStart(minMinutes);
   const start = week ? draft.start : clamp(snapToStep(draft.start), earliest, latest);
   const minEnd = start + minMinutes;
-  const maxEnd = Math.min(start + MAX_MINUTES, DAY_END);
+  const maxEnd = Math.min(start + maxMinutes, DAY_END);
   // A fixed job always blocks the same length of time after its start.
   const end = week
     ? draft.end
@@ -148,7 +154,7 @@ export function StepTime({ draft, update, goTo, leave }: StepProps) {
   const endOptions = timeOptions(minEnd, maxEnd).map((t) => ({ value: t, label: fmtTime(t) }));
 
   const minutes = end - start;
-  const problem = validateRange(start, end, minMinutes, date, clock);
+  const problem = validateRange(start, end, minMinutes, date, clock, maxMinutes, notice);
   const valid = problem === "ok";
   // Includes services added for the same time on the review step.
   const rates = usePricingRates();
@@ -330,7 +336,7 @@ export function StepTime({ draft, update, goTo, leave }: StepProps) {
         </Card>
       ) : (
       <Card className="p-5 sm:p-6">
-        <SectionTitle note={`Minimum ${minHrs} hours, maximum ${MAX_MINUTES / 60} hours. Extend by the hour.`}>
+        <SectionTitle note={`Minimum ${minHrs} hours, maximum ${maxMinutes / 60} hours. Extend by the hour.`}>
           Set your hours
         </SectionTitle>
         {/* Start and end side by side at every width, joined into one control. */}
@@ -361,7 +367,7 @@ export function StepTime({ draft, update, goTo, leave }: StepProps) {
             {problem === "too-short"
               ? `Minimum booking is ${minHrs} hours. Pick a later end time.`
               : problem === "too-long"
-                ? `Maximum booking is ${MAX_MINUTES / 60} hours. Pick an earlier end time.`
+                ? `Maximum booking is ${maxMinutes / 60} hours. Pick an earlier end time.`
                 : "That start time has passed. Pick a later time."}
           </Hint>
         ) : (
