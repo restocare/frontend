@@ -31,6 +31,7 @@ import {
   getDays,
   minShiftMinutes,
   fmtDuration,
+  fmtEndTime,
   fmtTime,
   pickShiftVariant,
   shiftMinutes,
@@ -225,7 +226,7 @@ export function draftCopy(draft: BookingDraft) {
         : night > 0
           ? `${fmtDuration(minutes)} × ${formatInr(draft.rate)}${nightLabel(night)}`
           : `${formatInr(draft.rate)}/hour, minimum ${draft.minMinutes / 60} hrs`,
-    time: fixed ? `Starts ${fmtTime(draft.start)}` : `${fmtTime(draft.start)} to ${fmtTime(draft.end)}`,
+    time: fixed ? `Starts ${fmtTime(draft.start)}` : `${fmtTime(draft.start)} to ${fmtEndTime(draft.end)}`,
     /** Bill line before tax, e.g. "5 hrs × ₹149" or "Washroom Essential". */
     billLabel: (extra = "") =>
       fixed
