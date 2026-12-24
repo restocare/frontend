@@ -235,6 +235,15 @@ export const bookingApi = {
       })}`,
     ),
 
+  /**
+   * POST /v1/booking/validate — would /book accept this? Every rule the
+   * server applies (length, notice, day window, price floor, coupon, service
+   * area), nothing booked. Rejects with the same message /book would. Asked
+   * before an online payment, so a refusal comes before the money moves.
+   */
+  validate: (payload: CreateBookingPayload) =>
+    apiClient.post<unknown>("/v1/booking/validate", payload).then(() => undefined),
+
   /** POST /v1/booking/book — create a booking for one cart item. */
   create: (payload: CreateBookingPayload) =>
     apiClient

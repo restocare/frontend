@@ -573,6 +573,9 @@ export default function CheckoutPage() {
   };
 
   const payWithRazorpayThenBook = async (payloads: CreateBookingPayload[]) => {
+    // Before any money moves, ask the server whether it would accept every
+    // booking as it will be sent, so a refusal comes with nothing paid.
+    for (const p of payloads) await bookingApi.validate(p);
     const ok = await loadRazorpay();
     if (!ok)
       throw new Error("Could not load the payment gateway. Please try again.");

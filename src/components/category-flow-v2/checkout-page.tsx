@@ -737,6 +737,31 @@ export function CategoryCheckout() {
         return;
       }
 
+      // Before any money moves, ask the server whether it would accept each
+      // booking exactly as it will be sent (the first one carrying the
+      // coupon). A rule this page did not know — a new minimum length, a
+      // changed notice — refuses it here, with nothing paid, not after.
+      try {
+        let couponLeft = !!applied;
+        for (const l of lines) {
+          const payload = payloadFor(l);
+          const coupon = couponLeft ? applied : null;
+          couponLeft = false;
+          await bookingApi.validate(
+            coupon
+              ? {
+                  ...payload,
+                  couponCode: coupon.code,
+                  totalAmount: isFlat ? unitOf(l) : round2(unitOf(l) - couponBaseDiscount),
+                }
+              : payload,
+          );
+        }
+      } catch (e) {
+        setError(`${messageOf(e, "This booking cannot be made right now.")} Nothing has been charged.`);
+        return;
+      }
+
       // Pay online: take and verify the payment first. Nothing is booked yet,
       // so a cancelled or failed payment leaves no booking behind.
       let paymentId: string;
