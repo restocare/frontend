@@ -11,7 +11,7 @@ import { formatInr, gstLabel, nightChargeLabel } from "@/src/lib/booking-v2/pric
 import { usePricingRates } from "@/src/lib/booking-v2/use-pricing-rates";
 import { useBookingRules } from "@/src/lib/booking-v2/use-booking-rules";
 import {
-  DAY_END,
+  END_LIMIT,
   DAY_START,
   clockNow,
   dayIsBookable,
@@ -19,6 +19,7 @@ import {
   fmtDateLong,
   fmtDateShort,
   fmtDuration,
+  fmtEndTime,
   fmtTime,
   getDays,
   latestStart,
@@ -138,7 +139,8 @@ export function StepTime({ draft, update, goTo, leave }: StepProps) {
   const latest = latestStart(minMinutes);
   const start = week ? draft.start : clamp(snapToStep(draft.start), earliest, latest);
   const minEnd = start + minMinutes;
-  const maxEnd = Math.min(start + maxMinutes, DAY_END);
+  // An evening shift may run past midnight, up to END_LIMIT (6 AM next day).
+  const maxEnd = Math.min(start + maxMinutes, END_LIMIT);
   // A fixed job always blocks the same length of time after its start.
   const end = week
     ? draft.end
@@ -151,7 +153,7 @@ export function StepTime({ draft, update, goTo, leave }: StepProps) {
     label: fmtTime(t),
     disabled: t < earliest,
   }));
-  const endOptions = timeOptions(minEnd, maxEnd).map((t) => ({ value: t, label: fmtTime(t) }));
+  const endOptions = timeOptions(minEnd, maxEnd).map((t) => ({ value: t, label: fmtEndTime(t) }));
 
   const minutes = end - start;
   const problem = validateRange(start, end, minMinutes, date, clock, maxMinutes, notice);
@@ -329,7 +331,7 @@ export function StepTime({ draft, update, goTo, leave }: StepProps) {
           <SectionTitle note="The hours are set by the weekly shift.">Your hours</SectionTitle>
           <p className="m-0 mt-4 text-sm text-gray-500" aria-live="polite">
             <span className="font-semibold text-gray-900">{range}</span>, every day {fmtTime(start)} to{" "}
-            {fmtTime(end)}.{" "}
+            {fmtEndTime(end)}.{" "}
             <span className="font-semibold text-gray-900">{fmtDuration(minutes)}</span> a day at {formatInr(rate)} an hour.
           </p>
           {nightNote ? <Hint>{nightNote}</Hint> : null}
@@ -372,7 +374,7 @@ export function StepTime({ draft, update, goTo, leave }: StepProps) {
           </Hint>
         ) : (
           <p className="m-0 mt-3.5 text-sm text-gray-500" aria-live="polite">
-            {fmtDateShort(date)}, {fmtTime(start)} to {fmtTime(end)}.{" "}
+            {fmtDateShort(date)}, {fmtTime(start)} to {fmtEndTime(end)}.{" "}
             <span className="font-semibold text-gray-900">{fmtDuration(minutes)}</span> at{" "}
             {formatInr(rate)} an hour.
           </p>

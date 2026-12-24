@@ -29,6 +29,7 @@ import {
   fmtDateLong,
   fmtDateShort,
   fmtDuration,
+  fmtEndTime,
   fmtTime,
   startStillAccepted,
 } from "@/src/lib/booking-v2/schedule";
@@ -353,7 +354,7 @@ export function StepReview({ draft, update, goTo, leave }: StepProps) {
           <p className="m-0 mt-5 text-[15px] leading-relaxed text-gray-600">
             {quantity} {quantity === 1 ? draft.serviceName : `× ${draft.serviceName}`}{" "}
             {week ? `for ${dayCount} days, ${range}, every day` : `on ${fmtDateLong(draft.date)},`}{" "}
-            {fixed ? `starting ${fmtTime(draft.start)}` : `${fmtTime(draft.start)} to ${fmtTime(draft.end)}`}, at{" "}
+            {fixed ? `starting ${fmtTime(draft.start)}` : `${fmtTime(draft.start)} to ${fmtEndTime(draft.end)}`}, at{" "}
             {addressLine || "your address"}
             {extras.length ? `, plus ${extras.map((x) => x.serviceName).join(", ")}` : ""}. {formatInr(done.total)}{" "}
             {done.mode === "COD" ? "to pay after the service." : "paid online."}
