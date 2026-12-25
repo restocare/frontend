@@ -26,6 +26,7 @@ import { PartnerActivityModal } from "@/src/components/dashboard/partner-activit
 import { PartnerSkillsCard } from "@/src/components/dashboard/partner-skills-card";
 import { DocumentPreview } from "@/src/components/dashboard/document-preview";
 import { classifyLedgerEntry, rupeesOrOwes } from "@/src/lib/wallet-ledger";
+import { WalletHistoryModal } from "@/src/components/dashboard/wallet-history-modal";
 
 export default function PartnerDetailPage() {
   const params = useParams<{ id: string }>();
@@ -957,6 +958,7 @@ function Field({
  * an admin opened just to edit a phone number.
  */
 function PartnerLedgerSection({ professionalId }: { professionalId: number }) {
+  const [showHistory, setShowHistory] = useState(false);
   const { data, isLoading, isError } = useQuery({
     queryKey: queryKeys.partnerEarnings(professionalId),
     queryFn: () => dispatcherApi.getPartnerEarnings(professionalId),
@@ -1099,13 +1101,25 @@ function PartnerLedgerSection({ professionalId }: { professionalId: number }) {
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold text-foreground">
               Wallet ledger
+              <span className="ml-2 text-xs font-normal text-muted-foreground">last 20</span>
             </h2>
-            <span
-              className={`text-xs ${wallet.balance < 0 ? "font-medium text-danger" : "text-muted-foreground"}`}
-            >
-              Balance {rupeesOrOwes(wallet.balance)}
-            </span>
+            <div className="flex items-center gap-3">
+              <span
+                className={`text-xs ${wallet.balance < 0 ? "font-medium text-danger" : "text-muted-foreground"}`}
+              >
+                Balance {rupeesOrOwes(wallet.balance)}
+              </span>
+              <button
+                onClick={() => setShowHistory(true)}
+                className="rounded-lg border border-border px-3 py-1 text-xs font-semibold text-foreground transition hover:bg-accent"
+              >
+                View full history
+              </button>
+            </div>
           </div>
+          {showHistory ? (
+            <WalletHistoryModal professionalId={professionalId} onClose={() => setShowHistory(false)} />
+          ) : null}
 
           {wallet.transactions.length === 0 ? (
             <p className="text-sm text-muted-foreground">

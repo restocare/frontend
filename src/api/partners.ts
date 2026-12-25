@@ -268,6 +268,40 @@ export interface WalletListResponse {
   wallets: WalletRow[];
 }
 
+export type WalletTransactionType = "CREDIT" | "DEBIT";
+
+export interface WalletTransactionRow {
+  walletTransactionId: number;
+  amount: number;
+  type: WalletTransactionType;
+  description: string | null;
+  createdAt: string;
+  /** Wallet balance right after this row was applied. */
+  balanceAfter: number;
+}
+
+export interface WalletTransactionsResponse {
+  professionalId: number;
+  name: string;
+  mobile: string | null;
+  balance: number;
+  /** Sums over the filtered rows, not just the current page. */
+  totalCredited: number;
+  totalDebited: number;
+  total: number;
+  page: number;
+  limit: number;
+  transactions: WalletTransactionRow[];
+}
+
+export interface WalletTransactionsQuery {
+  type?: WalletTransactionType | "ALL";
+  from?: string;
+  to?: string;
+  page?: number;
+  limit?: number;
+}
+
 /** Lifecycle of a partner payout (withdrawal) request. */
 export type PayoutStatus = "PENDING" | "APPROVED" | "REJECTED";
 
@@ -386,6 +420,18 @@ export const dispatcherApi = {
   listWallets: (search?: string, status?: string) =>
     apiClient.get<WalletListResponse>(
       `/v1/admin/wallets${toQueryString({ search, status })}`,
+    ),
+
+  /** GET /v1/admin/wallets/:id/transactions — one partner's full ledger, paginated. */
+  listWalletTransactions: (professionalId: number, q: WalletTransactionsQuery = {}) =>
+    apiClient.get<WalletTransactionsResponse>(
+      `/v1/admin/wallets/${professionalId}/transactions${toQueryString({
+        type: q.type && q.type !== "ALL" ? q.type : undefined,
+        from: q.from || undefined,
+        to: q.to || undefined,
+        page: q.page,
+        limit: q.limit,
+      })}`,
     ),
 
   /** GET /v1/admin/partners/:id — a single partner's full profile. */

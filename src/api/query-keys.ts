@@ -30,6 +30,8 @@ export const queryKeys = {
   partner: (id: number) => ["dispatcher", "partner", id] as const,
   partnerWallets: (search: string, status?: string) =>
     ["dispatcher", "wallets", search, status ?? "ALL"] as const,
+  walletTransactions: (professionalId: number, q: Record<string, unknown>) =>
+    ["dispatcher", "wallets", "transactions", professionalId, q] as const,
   payouts: (search: string, status: string) =>
     ["dispatcher", "payouts", status, search] as const,
   payoutStatusCounts: ["dispatcher", "payouts", "status-counts"] as const,
