@@ -6,6 +6,7 @@ import { dispatcherApi, queryKeys, type WalletRow } from "@/src/api/api";
 import { ApiError } from "@/src/api/apiClient";
 import { SearchIcon, SpinnerIcon, WalletIcon } from "@/src/components/icons";
 import { rupeesOrOwes } from "@/src/lib/wallet-ledger";
+import { WalletHistoryModal } from "@/src/components/dashboard/wallet-history-modal";
 
 function inr(n: number): string {
   return `₹${Math.round(n).toLocaleString("en-IN")}`;
@@ -20,6 +21,7 @@ export default function PartnerWalletsPage() {
   const [status, setStatus] = useState("ALL");
   const [notice, setNotice] = useState<string | null>(null);
   const [adjust, setAdjust] = useState<AdjustTarget | null>(null);
+  const [historyFor, setHistoryFor] = useState<number | null>(null);
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: queryKeys.partnerWallets(search.trim(), status),
@@ -36,7 +38,8 @@ export default function PartnerWalletsPage() {
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Partner Wallets</h1>
         <p className="text-sm text-muted-foreground">
-          Wallet balances held by service partners. Credit or deduct balance below.
+          Wallet balances held by service partners. Credit or deduct balance below, or open a
+          partner&apos;s full transaction history.
         </p>
       </div>
 
@@ -141,7 +144,19 @@ export default function PartnerWalletsPage() {
                     </td>
                     <td className="px-5 py-3 text-muted-foreground">{w.mobile ?? "—"}</td>
                     <td className="px-5 py-3 text-muted-foreground">{w.city ?? "—"}</td>
-                    <td className="px-5 py-3 text-muted-foreground">{w.transactionCount}</td>
+                    <td className="px-5 py-3">
+                      {w.transactionCount > 0 ? (
+                        <button
+                          onClick={() => setHistoryFor(w.professionalId)}
+                          className="font-medium text-primary underline-offset-2 hover:underline"
+                          title="View transaction history"
+                        >
+                          {w.transactionCount}
+                        </button>
+                      ) : (
+                        <span className="text-muted-foreground">0</span>
+                      )}
+                    </td>
                     <td
                       className={`px-5 py-3 font-semibold ${w.balance < 0 ? "text-danger" : "text-foreground"}`}
                     >
@@ -149,6 +164,12 @@ export default function PartnerWalletsPage() {
                     </td>
                     <td className="px-5 py-3">
                       <div className="flex items-center justify-end gap-2">
+                        <button
+                          onClick={() => setHistoryFor(w.professionalId)}
+                          className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-foreground transition hover:bg-accent"
+                        >
+                          History
+                        </button>
                         <button
                           onClick={() => setAdjust({ wallet: w, mode: "credit" })}
                           className="rounded-lg bg-success/10 px-3 py-1.5 text-xs font-semibold text-success transition hover:bg-success/20"
@@ -171,6 +192,10 @@ export default function PartnerWalletsPage() {
         )}
       </div>
 
+      {historyFor !== null && (
+        <WalletHistoryModal professionalId={historyFor} onClose={() => setHistoryFor(null)} />
+      )}
+
       {adjust && (
         <AdjustWalletModal
           target={adjust}
@@ -179,6 +204,7 @@ export default function PartnerWalletsPage() {
             setNotice(msg);
             setAdjust(null);
             queryClient.invalidateQueries({ queryKey: ["dispatcher", "wallets"] });
+            queryClient.invalidateQueries({ queryKey: ["dispatcher", "partner"] });
           }}
         />
       )}
