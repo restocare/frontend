@@ -244,14 +244,18 @@ export default function AnalyticsPage() {
 
 function KpiGrid({ data }: { data: AnalyticsResponse }) {
   const { kpis, series } = data;
+  // A backend deployed before these fields existed must not take the page
+  // down: fall back to net revenue and zero discounts until it catches up.
+  const grossRevenue = kpis.grossRevenue ?? kpis.revenue;
+  const discounts = kpis.discounts ?? { value: 0, delta: 0 };
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
       <KpiTile
         label="Gross revenue"
         hint="List price of completed bookings, before discounts"
-        value={inr(kpis.grossRevenue.value)}
-        delta={kpis.grossRevenue.delta}
-        spark={series.map((p) => p.grossRevenue)}
+        value={inr(grossRevenue.value)}
+        delta={grossRevenue.delta}
+        spark={series.map((p) => p.grossRevenue ?? p.revenue)}
       />
       <KpiTile
         label="Net revenue"
@@ -263,12 +267,12 @@ function KpiGrid({ data }: { data: AnalyticsResponse }) {
       <KpiTile
         label="Discounts given"
         hint={
-          kpis.grossRevenue.value > 0
-            ? `${Math.round((kpis.discounts.value / kpis.grossRevenue.value) * 100)}% of gross`
+          grossRevenue.value > 0 && discounts.value > 0
+            ? `${Math.round((discounts.value / grossRevenue.value) * 100)}% of gross`
             : "Coupons and offers on completed bookings"
         }
-        value={inr(kpis.discounts.value)}
-        delta={kpis.discounts.delta}
+        value={inr(discounts.value)}
+        delta={discounts.delta}
         goodWhenDown
       />
       <KpiTile
