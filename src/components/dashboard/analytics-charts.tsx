@@ -172,8 +172,11 @@ export function KpiTile({
   deltaSuffix = "%",
   goodWhenDown = false,
   spark,
+  hint,
 }: {
   label: string;
+  /** One quiet line under the label saying how the number is defined. */
+  hint?: string;
   value: string;
   /** Change vs the previous period; sign drives the arrow, 0 renders neutral. */
   delta: number;
@@ -198,6 +201,7 @@ export function KpiTile({
     <div className="rounded-2xl border border-border bg-card p-5 transition-shadow hover:shadow-lg hover:shadow-black/5">
       <p className="text-sm text-muted-foreground">{label}</p>
       <p className="mt-2 text-2xl font-semibold tracking-tight text-foreground">{value}</p>
+      {hint ? <p className="mt-1 text-xs text-muted-foreground">{hint}</p> : null}
       <div className="mt-2 flex items-center gap-2">
         <span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium ${pillClass}`}>
           {!zero &&
@@ -366,7 +370,7 @@ export function RevenueTrendCard({ series }: { series: AnalyticsSeriesPoint[] })
   return (
     <ChartCard
       title="Revenue"
-      subtitle="Completed-booking revenue over the selected period"
+      subtitle="Net revenue (after discounts) from completed bookings over the selected period"
       toggle={<ViewToggle view={view} onChange={setView} />}
     >
       {!hasData ? (

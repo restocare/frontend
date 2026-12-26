@@ -493,7 +493,10 @@ export interface AnalyticsKpi {
 export interface AnalyticsSeriesPoint {
   label: string;
   date: string;
+  /** Net revenue (after discounts) from completed bookings in the bucket. */
   revenue: number;
+  grossRevenue: number;
+  discounts: number;
   bookings: number;
   completed: number;
   cancelled: number;
@@ -559,7 +562,12 @@ export interface AnalyticsResponse {
   end: string;
   bucket: "day" | "week" | "month";
   kpis: {
+    /** Net revenue: what customers paid on completed bookings (after discounts). */
     revenue: AnalyticsKpi;
+    /** Gross revenue: list-price value of the same bookings (net + discounts). */
+    grossRevenue: AnalyticsKpi;
+    /** Coupon / promotional discounts given on completed bookings. */
+    discounts: AnalyticsKpi;
     bookings: AnalyticsKpi;
     avgOrderValue: AnalyticsKpi;
     completionRate: AnalyticsKpi;

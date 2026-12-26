@@ -245,12 +245,31 @@ export default function AnalyticsPage() {
 function KpiGrid({ data }: { data: AnalyticsResponse }) {
   const { kpis, series } = data;
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
       <KpiTile
-        label="Revenue"
+        label="Gross revenue"
+        hint="List price of completed bookings, before discounts"
+        value={inr(kpis.grossRevenue.value)}
+        delta={kpis.grossRevenue.delta}
+        spark={series.map((p) => p.grossRevenue)}
+      />
+      <KpiTile
+        label="Net revenue"
+        hint="What customers paid, after discounts"
         value={inr(kpis.revenue.value)}
         delta={kpis.revenue.delta}
         spark={series.map((p) => p.revenue)}
+      />
+      <KpiTile
+        label="Discounts given"
+        hint={
+          kpis.grossRevenue.value > 0
+            ? `${Math.round((kpis.discounts.value / kpis.grossRevenue.value) * 100)}% of gross`
+            : "Coupons and offers on completed bookings"
+        }
+        value={inr(kpis.discounts.value)}
+        delta={kpis.discounts.delta}
+        goodWhenDown
       />
       <KpiTile
         label="Bookings"
