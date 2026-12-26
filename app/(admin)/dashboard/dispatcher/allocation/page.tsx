@@ -277,6 +277,7 @@ type FormState = Pick<
   | "leadRetryAfterMinutes"
   | "startRadiusMeters"
   | "presenceStaleMinutes"
+  | "availabilityStaleMinutes"
   | "dutySessionMaxHours"
   | "leadRingRepeatCount"
   | "leadRingRepeatSeconds"
@@ -313,6 +314,7 @@ export default function AutoAllocationPage() {
           leadRetryAfterMinutes: data.leadRetryAfterMinutes,
           startRadiusMeters: data.startRadiusMeters,
           presenceStaleMinutes: data.presenceStaleMinutes,
+          availabilityStaleMinutes: data.availabilityStaleMinutes ?? 240,
           dutySessionMaxHours: data.dutySessionMaxHours,
           leadRingRepeatCount: data.leadRingRepeatCount,
           leadRingRepeatSeconds: data.leadRingRepeatSeconds,
@@ -371,6 +373,7 @@ export default function AutoAllocationPage() {
     form.radiusKm < 0.5 ||
     form.startRadiusMeters < 25 ||
     form.presenceStaleMinutes < 5 ||
+    form.availabilityStaleMinutes < 5 ||
     form.dutySessionMaxHours < 1 ||
     form.leadRingRepeatSeconds < 10;
 
@@ -833,6 +836,14 @@ export default function AutoAllocationPage() {
                   min={5}
                   max={1440}
                   hint={`After ${form.presenceStaleMinutes} minutes without a heartbeat from the app, the partner’s current duty session closes at the last moment it was heard. They stay on duty; hours start again when the app is next seen.`}
+                />
+                <NumberField
+                  label="Count as offline for customers after (minutes)"
+                  value={form.availabilityStaleMinutes}
+                  onChange={(n) => setForm({ ...form, availabilityStaleMinutes: n })}
+                  min={5}
+                  max={1440}
+                  hint={`The live availability customers see (“Available now”, “Only a few left”) counts a partner only while their app has been heard from in the last ${form.availabilityStaleMinutes} minutes. Leads and duty hours are not affected.`}
                 />
                 <NumberField
                   label="Longest single session (hours)"
