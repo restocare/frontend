@@ -527,6 +527,14 @@ const CRM_NAV: NavGroup = {
       permission: "booking-rules.view",
     },
     {
+      // Live partner availability per trade (the Inventory feature): the
+      // switch, the computed figures and the manual overrides.
+      label: "Live Availability",
+      href: "/dashboard/crm/availability",
+      icon: UsersIcon,
+      permission: "availability.view",
+    },
+    {
       label: "Partners",
       href: "/dashboard/crm/partners",
       icon: UsersIcon,

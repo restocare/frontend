@@ -11,6 +11,7 @@ export * from "./area-requests";
 export * from "./ai";
 export * from "./aura";
 export * from "./auth";
+export * from "./availability";
 export * from "./bookings";
 export * from "./booking-rules";
 export * from "./cart";

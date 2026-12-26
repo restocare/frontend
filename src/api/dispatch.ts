@@ -214,6 +214,10 @@ export interface AllocationSettings {
   startRadiusMeters: number;
   /** Minutes the app may be silent before duty hours pause (duty status is untouched). */
   presenceStaleMinutes: number;
+  /** Minutes the app may be silent before the partner counts as OFFLINE in the live availability customers see. */
+  availabilityStaleMinutes: number;
+  /** The Inventory switch: live availability for customers + one-job-a-day dispatch. */
+  availabilityEnabled: boolean;
   /** The most one duty session can be worth, in hours. */
   dutySessionMaxHours: number;
   /** How many MORE times a lead rings each partner who has not answered; 0 = ring once. */
