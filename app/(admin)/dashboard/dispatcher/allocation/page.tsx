@@ -278,6 +278,7 @@ type FormState = Pick<
   | "startRadiusMeters"
   | "presenceStaleMinutes"
   | "availabilityStaleMinutes"
+  | "availabilityEnabled"
   | "dutySessionMaxHours"
   | "leadRingRepeatCount"
   | "leadRingRepeatSeconds"
@@ -315,6 +316,7 @@ export default function AutoAllocationPage() {
           startRadiusMeters: data.startRadiusMeters,
           presenceStaleMinutes: data.presenceStaleMinutes,
           availabilityStaleMinutes: data.availabilityStaleMinutes ?? 240,
+          availabilityEnabled: data.availabilityEnabled ?? false,
           dutySessionMaxHours: data.dutySessionMaxHours,
           leadRingRepeatCount: data.leadRingRepeatCount,
           leadRingRepeatSeconds: data.leadRingRepeatSeconds,
