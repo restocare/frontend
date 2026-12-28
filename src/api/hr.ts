@@ -77,6 +77,8 @@ export interface AttendanceRow {
   checkOutDistanceM: number | null;
   workedMinutes: number | null;
   status: "PRESENT" | "LATE" | "HALF_DAY";
+  /** Minutes late beyond the grace period (0 / null = on time). Kept even when full hours make the day PRESENT. */
+  lateMinutes?: number | null;
   /** Why the day is marked as it is, then one "Corrected by …" line per HR fix. */
   policyNote?: string | null;
   employee?: {
