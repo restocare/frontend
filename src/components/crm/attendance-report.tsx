@@ -419,15 +419,28 @@ export function CorrectAttendanceModal({
   const [mode, setMode] = useState<string>(record?.workMode ?? "OFFICE");
   const [reason, setReason] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
+  const done = () => {
+    qc.invalidateQueries({ queryKey: ["hr", "attendance"] });
+    onClose();
+  };
   const save = useMutation({
     mutationFn: hrApi.correctAttendance,
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["hr", "attendance"] });
-      onClose();
-    },
+    onSuccess: done,
     onError: (e) => setMsg(e instanceof ApiError ? e.message : "Could not save the correction."),
   });
+  const remove = useMutation({
+    mutationFn: () => hrApi.deleteAttendance(record!.attendanceId, reason.trim()),
+    onSuccess: done,
+    onError: (e) => setMsg(e instanceof ApiError ? e.message : "Could not remove the day."),
+  });
+
+  const askDelete = () => {
+    if (reason.trim().length < 3) return setMsg("Add a short reason — the employee sees it.");
+    setMsg(null);
+    setConfirmDelete(true);
+  };
 
   const submit = () => {
     // Only send what changed: a new check-in time re-applies the late rules.
@@ -487,13 +500,38 @@ export function CorrectAttendanceModal({
           Times are IST. A changed check-in is re-checked against the late-coming rules, so the status may change.
         </p>
         {msg ? <Notice kind="error">{msg}</Notice> : null}
-        <div className="flex justify-end gap-2">
-          <Btn tone="ghost" onClick={onClose}>
-            Cancel
-          </Btn>
-          <Btn busy={save.isPending} onClick={submit}>
-            Save
-          </Btn>
+        {confirmDelete ? (
+          <div className="space-y-2 rounded-lg border border-danger/30 bg-danger/5 p-3">
+            <p className="text-sm text-foreground">
+              Remove {name}&apos;s attendance for {dateText(date)}? The day goes back to being unmarked and the
+              employee is told why. This can&apos;t be undone from here.
+            </p>
+            <div className="flex justify-end gap-2">
+              <Btn tone="ghost" small onClick={() => setConfirmDelete(false)}>
+                Keep it
+              </Btn>
+              <Btn tone="danger" small busy={remove.isPending} onClick={() => remove.mutate()}>
+                Yes, remove this day
+              </Btn>
+            </div>
+          </div>
+        ) : null}
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            {record && !confirmDelete ? (
+              <Btn tone="danger" onClick={askDelete} disabled={save.isPending}>
+                Delete this day
+              </Btn>
+            ) : null}
+          </div>
+          <div className="flex gap-2">
+            <Btn tone="ghost" onClick={onClose}>
+              Cancel
+            </Btn>
+            <Btn busy={save.isPending} onClick={submit} disabled={confirmDelete}>
+              Save
+            </Btn>
+          </div>
         </div>
       </div>
     </Modal>
