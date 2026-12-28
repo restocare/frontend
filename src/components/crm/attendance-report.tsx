@@ -134,7 +134,9 @@ function buildDays(
     else if (isSunday(date)) kind = "WEEK_OFF";
     else if (date === today) kind = "TODAY";
     else kind = "ABSENT";
-    const late = record?.status === "LATE";
+    // Late is about the arrival, not the day's verdict: a late check-in that
+    // still worked the full hours is a Full day AND late.
+    const late = !!record && (record.status === "LATE" || (record.lateMinutes ?? 0) > 0);
     return {
       date,
       kind,
