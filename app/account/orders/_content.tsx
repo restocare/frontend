@@ -412,7 +412,7 @@ export function MyBookingsContent({ embedded = false }: { embedded?: boolean }) 
                       ) : (
                         <>
                           {completed && (
-                            <button onClick={() => openInvoice(b, { name: user?.name, email: user?.email, mobile: user?.mobile })} className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border border-rc-line bg-white px-3 text-xs font-semibold text-rc-ink transition hover:bg-rc-yellow-tint ${focusRing}`}>
+                            <button onClick={() => void openInvoice(b)} className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border border-rc-line bg-white px-3 text-xs font-semibold text-rc-ink transition hover:bg-rc-yellow-tint ${focusRing}`}>
                               <FileText className="h-3.5 w-3.5" aria-hidden="true" />Download Invoice
                             </button>
                           )}
