@@ -240,6 +240,11 @@ export const hrApi = {
     mode?: string;
     reason: string;
   }) => apiClient.post<AttendanceRow>("/v1/hr/attendance/correct", body),
+  /** HR removes a day marked by mistake; the reason reaches the employee. */
+  deleteAttendance: (attendanceId: number, reason: string) =>
+    apiClient.delete<{ message: string }>(
+      `/v1/hr/attendance/${attendanceId}?reason=${encodeURIComponent(reason)}`,
+    ),
 
   leaveTypes: () => apiClient.get<LeaveTypeRow[]>("/v1/hr/leave-types"),
   createLeaveType: (body: {
