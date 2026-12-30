@@ -6,10 +6,13 @@
  *   - EmployeeAttendanceModal: one person, one month (Oct, Sep, …), every day
  *     with in time, out time, total time and status, plus month totals.
  *   - ExportAttendanceModal: every employee (or one) over a date range, as an
- *     .xlsx with a day-by-day sheet and a summary sheet.
+ *     .xlsx in the HR team's "Employee Attendance Dashboard" layout, one sheet
+ *     per employee (src/lib/attendance-xlsx.ts).
  *
  * Days without a check-in: Sunday = week off, a company holiday = holiday,
  * a past working day = absent, today = not marked yet, future = blank.
+ * The export counts week offs the way the dashboard sheet does: one per
+ * Mon–Sun week, Sunday when it is not worked, otherwise the first absence.
  *
  * With attendance.update, HR can fix any day from the month view: add a missed
  * check-in (or a whole day), or a forgotten check-out (CorrectAttendanceModal).
@@ -22,6 +25,7 @@ import { ApiError } from "@/src/api/apiClient";
 import { hasPermission } from "@/src/lib/auth";
 import { WORK_MODES } from "@/src/components/crm/portal";
 import { Badge, Btn, EmptyRow, Field, Modal, Notice, TableShell, fmtTime, inputCls } from "@/src/components/crm/ui";
+import { downloadAttendanceDashboard, extraWeekOffs, type DashboardKind, type DashboardPerson } from "@/src/lib/attendance-xlsx";
 
 /* --------------------------------- dates -------------------------------- */
 
@@ -186,6 +190,73 @@ export interface ExportPerson {
   joinDate?: string | null;
 }
 
+/** "HH:mm" (IST) → minutes since midnight; null when blank. */
+const clockMinutes = (hhmm: string): number | null =>
+  hhmm ? Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5)) : null;
+
+/** Minutes since midnight → "10:10 am". */
+function clock12(minutes: number): string {
+  const h24 = Math.floor(minutes / 60);
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${String(h12).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")} ${h24 < 12 ? "am" : "pm"}`;
+}
+
+/** HR filled in or changed the check-out ("Corrected by … (out 18:10): …"). */
+const hrFixedCheckout = (note: string | null | undefined) => /Corrected by [^(\n]*\([^)\n]*\bout /.test(note ?? "");
+
+/**
+ * The dashboard sheet's week-off rule: one week off per Mon–Sun week. Sunday
+ * when it was not worked (the screen's rule); when Sunday was worked, or is not
+ * in the range, the week's first absence is the week off instead. Other
+ * absences stay absent; holidays are untouched.
+ */
+function applyWeekOffRule(days: DayRow[]): DayRow[] {
+  const offs = extraWeekOffs(days);
+  return days.map((d) => (offs.has(d.date) ? { ...d, kind: "WEEK_OFF", label: KIND_LABEL.WEEK_OFF } : d));
+}
+
+/** The period text under MONTH: the month's name for a whole month, else the range. */
+function periodText(from: string, to: string, today: string): string {
+  const r = monthRange(from.slice(0, 7));
+  const wholeMonth = from === r.from && (to === r.to || (to === today && to.slice(0, 7) === from.slice(0, 7)));
+  if (wholeMonth) return `${utc(from).toLocaleDateString("en-IN", { month: "long", timeZone: "UTC" })} ${from.slice(0, 4)}`;
+  return `${dateText(from)} – ${dateText(to)}`;
+}
+
+function toDashboard(p: ExportPerson, days: DayRow[], from: string, to: string, today: string): DashboardPerson {
+  const kinds: Partial<Record<DayKind, DashboardKind>> = {
+    FULL: "FULL",
+    HALF: "HALF",
+    ABSENT: "ABSENT",
+    WEEK_OFF: "WEEK_OFF",
+    HOLIDAY: "HOLIDAY",
+  };
+  return {
+    name: p.name,
+    employeeCode: p.employeeCode,
+    period: periodText(from, to, today),
+    days: applyWeekOffRule(days)
+      .filter((d) => d.kind !== "FUTURE")
+      .map((d) => {
+        const inMinutes = clockMinutes(istClock(d.record?.checkInAt));
+        const outMinutes = clockMinutes(istClock(d.record?.checkOutAt));
+        return {
+          date: dateText(d.date),
+          day: dayName(d.date),
+          inTime: inMinutes == null ? "" : clock12(inMinutes),
+          outTime: outMinutes == null ? "" : clock12(outMinutes),
+          totalTime: d.record?.workedMinutes != null ? fmtWorked(d.record.workedMinutes) : "",
+          status: d.label,
+          kind: kinds[d.kind] ?? "OTHER",
+          minutes: d.record?.workedMinutes ?? null,
+          inMinutes,
+          outMinutes,
+          hrCheckout: hrFixedCheckout(d.record?.policyNote),
+        };
+      }),
+  };
+}
+
 async function downloadXlsx(
   people: ExportPerson[],
   records: AttendanceRow[],
@@ -195,58 +266,13 @@ async function downloadXlsx(
   today: string,
   fileName: string,
 ) {
-  const XLSX = await import("xlsx");
   const dates = datesBetween(from, to);
-  const range = `${dateText(from)} to ${dateText(to)}`;
   const byPerson = new Map<number, AttendanceRow[]>();
   for (const r of records) byPerson.set(r.employeeId, [...(byPerson.get(r.employeeId) ?? []), r]);
-
-  const daily: Record<string, string | number>[] = [];
-  const summary: Record<string, string | number>[] = [];
-  for (const p of people) {
-    const days = buildDays(dates, byPerson.get(p.employeeId) ?? [], holidays, today, p.joinDate);
-    for (const d of days) {
-      if (d.kind === "FUTURE") continue;
-      daily.push({
-        "Employee Name": p.name,
-        "Employee ID": p.employeeCode,
-        "Date Range": range,
-        Date: dateText(d.date),
-        Day: dayName(d.date),
-        "In Time": d.record ? fmtTime(d.record.checkInAt) : "",
-        "Out Time": d.record?.checkOutAt ? fmtTime(d.record.checkOutAt) : "",
-        "Total Time": d.record ? fmtWorked(d.record.workedMinutes) : "",
-        Status: d.label,
-        "Full Day": d.kind === "FULL" ? 1 : 0,
-        "Half Day": d.kind === "HALF" ? 1 : 0,
-        Absent: d.kind === "ABSENT" ? 1 : 0,
-        Late: d.late ? 1 : 0,
-      });
-    }
-    const t = totals(days);
-    summary.push({
-      "Employee Name": p.name,
-      "Employee ID": p.employeeCode,
-      "Date Range": range,
-      "Full Days": t.full,
-      "Half Days": t.half,
-      Absent: t.absent,
-      Late: t.late,
-      "Week Offs": t.weekOff,
-      Holidays: t.holiday,
-      "Total Hours": fmtWorked(t.minutes),
-    });
-  }
-
-  const wb = XLSX.utils.book_new();
-  const sheet = (rows: Record<string, string | number>[], widths: number[]) => {
-    const ws = XLSX.utils.json_to_sheet(rows);
-    ws["!cols"] = widths.map((wch) => ({ wch }));
-    return ws;
-  };
-  XLSX.utils.book_append_sheet(wb, sheet(daily, [24, 12, 30, 13, 6, 10, 10, 10, 20, 9, 9, 8, 6]), "Attendance");
-  XLSX.utils.book_append_sheet(wb, sheet(summary, [24, 12, 30, 10, 10, 8, 6, 10, 9, 12]), "Summary");
-  XLSX.writeFile(wb, fileName);
+  const sheets = people.map((p) =>
+    toDashboard(p, buildDays(dates, byPerson.get(p.employeeId) ?? [], holidays, today, p.joinDate), from, to, today),
+  );
+  await downloadAttendanceDashboard(sheets, fileName);
 }
 
 /* ------------------------------ one person ------------------------------ */
@@ -612,8 +638,9 @@ export function ExportAttendanceModal({ onClose }: { onClose: () => void }) {
           </Field>
         </div>
         <p className="text-xs text-muted-foreground">
-          One row per employee per day: name, employee ID, date range, date, day, in time, out time, total time, and
-          full day / half day / absent. A second sheet totals each employee. Sundays count as week off.
+          One sheet per employee in the attendance dashboard layout: working days, hours, attendance %, late days,
+          full / half / absent / week-off counts and average in and out times, then every day with in time, out time,
+          total time and status. One week off per week: Sunday, or the first absence when Sunday was worked.
         </p>
         {msg ? <Notice kind="error">{msg}</Notice> : null}
         <div className="flex justify-end gap-2">
