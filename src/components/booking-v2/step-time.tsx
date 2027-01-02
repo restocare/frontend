@@ -7,6 +7,13 @@
  */
 
 import { useEffect, useMemo, useRef } from "react";
+import { useQuery, keepPreviousData } from "@tanstack/react-query";
+import { availabilityApi, queryKeys } from "@/src/api/api";
+import { useCurrentLocation } from "@/src/lib/location";
+import { AVAILABILITY_REFRESH_MS } from "@/src/lib/availability";
+import { minutesToClock, slotAvailabilityLine } from "@/src/lib/booking-v2/slot-availability";
+import { LocationWarning } from "./location-warning";
+import type { BookingDraft } from "@/src/lib/booking-v2/draft";
 import { formatInr, gstLabel, nightChargeLabel } from "@/src/lib/booking-v2/pricing";
 import { usePricingRates } from "@/src/lib/booking-v2/use-pricing-rates";
 import { useBookingRules } from "@/src/lib/booking-v2/use-booking-rules";
@@ -40,7 +47,7 @@ import {
 } from "@/src/lib/booking-v2/draft";
 import { NIGHT_START_MINUTES } from "@/src/lib/booking-v2/hourly-terms";
 import type { StepProps } from "./wizard";
-import { emojiForCategory } from "./category-page-v2";
+import { categoryNoun, emojiForCategory } from "./category-page-v2";
 import { categoryHref } from "@/lib/category-slugs";
 import {
   BillRow,
@@ -325,6 +332,7 @@ export function StepTime({ draft, update, goTo, leave }: StepProps) {
               <span className="font-semibold text-gray-900">{fmtTime(start)}</span>.
             </p>
           )}
+          {valid ? <SlotAvailability draft={draft} date={date} start={start} end={end} /> : null}
         </Card>
       ) : week ? (
         <Card className="p-5 sm:p-6">
@@ -379,9 +387,87 @@ export function StepTime({ draft, update, goTo, leave }: StepProps) {
             {formatInr(rate)} an hour.
           </p>
         )}
+        {valid ? <SlotAvailability draft={draft} date={date} start={start} end={end} /> : null}
         {nightNote ? <Hint>{nightNote}</Hint> : null}
       </Card>
       )}
     </WizardLayout>
+  );
+}
+
+const SLOT_TONE = {
+  good: "bg-emerald-50 text-emerald-800 ring-emerald-200",
+  low: "bg-amber-50 text-amber-800 ring-amber-200",
+  none: "bg-gray-100 text-gray-700 ring-gray-200",
+} as const;
+
+/**
+ * How many partners of this trade are free for the chosen slot where the
+ * customer is (the "Inventory" feature). Silent while the admin switch is
+ * OFF, while loading, and on any failure: the screen then looks as before.
+ */
+function SlotAvailability({
+  draft,
+  date,
+  start,
+  end,
+}: {
+  draft: BookingDraft;
+  date: string;
+  start: number;
+  end: number;
+}) {
+  // The address picked for this booking wins; before that, the visitor's location.
+  const { coords, loading, detect } = useCurrentLocation();
+  const lat = draft.address?.lat ?? coords?.lat;
+  const lng = draft.address?.lng ?? coords?.lng;
+  const located = lat != null && lng != null;
+  // Booking is where the location matters most: ask the browser again once
+  // when we still have none (it only prompts if the visitor never answered).
+  const asked = useRef(false);
+  useEffect(() => {
+    if (located || loading || asked.current) return;
+    asked.current = true;
+    detect();
+  }, [located, loading, detect]);
+  const query = {
+    categoryId: draft.categoryId,
+    date,
+    start: minutesToClock(start),
+    end: minutesToClock(end),
+    lat,
+    lng,
+  };
+  const { data } = useQuery({
+    queryKey: [...queryKeys.availabilityAt(lat != null && lng != null ? { lat, lng } : null), "slot", query],
+    queryFn: () => availabilityApi.public(query),
+    staleTime: AVAILABILITY_REFRESH_MS,
+    refetchInterval: AVAILABILITY_REFRESH_MS,
+    placeholderData: keepPreviousData,
+    retry: 1,
+  });
+  if (!data?.enabled) return null;
+  const noun = categoryNoun(draft.categoryName);
+  if (!located) {
+    return <LocationWarning what={`how many ${noun}s are free for this slot near you`} className="mt-3" />;
+  }
+  const row = data.categories.find((c) => c.categoryId === draft.categoryId);
+  if (!row) return null;
+  const line = slotAvailabilityLine(row.schedule, noun);
+  return (
+    <p
+      className={`m-0 mt-3 inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium ring-1 ${SLOT_TONE[line.tone]}`}
+      aria-live="polite"
+      data-testid="slot-availability"
+      data-tone={line.tone}
+    >
+      <span
+        className={`h-2 w-2 shrink-0 rounded-full ${
+          line.tone === "good" ? "bg-emerald-500" : line.tone === "low" ? "bg-amber-500" : "bg-gray-400"
+        }`}
+        aria-hidden
+      />
+      {line.text}
+    </p>
   );
 }

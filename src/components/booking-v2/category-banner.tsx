@@ -7,7 +7,7 @@
  * it: nothing is laid over the media and nothing in it is cropped away.
  */
 
-import type { ComponentType, SVGProps } from "react";
+import type { ComponentType, ReactNode, SVGProps } from "react";
 import Link from "next/link";
 import { MotionConfig, motion, useReducedMotion, type Variants } from "framer-motion";
 import type { CategoryTreeNode } from "@/src/api/api";
@@ -48,6 +48,7 @@ export function CategoryBanner({
   trust,
   fallbackEmoji,
   heading,
+  badge,
 }: {
   category: CategoryTreeNode;
   description: string;
@@ -60,6 +61,8 @@ export function CategoryBanner({
   fallbackEmoji: string;
   /** Replaces the category name as the page H1 (the name stays in the breadcrumb). */
   heading?: string;
+  /** Live availability pill, shown under the H1 when the Inventory switch is ON. */
+  badge?: ReactNode;
 }) {
   const image = category.bannerImage || category.profileImage;
   const reduceMotion = useReducedMotion();
@@ -109,6 +112,11 @@ export function CategoryBanner({
             >
               {heading ?? category.name}
             </motion.h1>
+            {badge ? (
+              <motion.div variants={RISE} className="mt-3">
+                {badge}
+              </motion.div>
+            ) : null}
             <motion.p
               variants={RISE}
               className="mt-3 max-w-md text-[15px] leading-relaxed text-rc-muted sm:text-base"

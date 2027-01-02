@@ -18,6 +18,10 @@ import {
   type CategoryTreeService,
 } from "@/src/api/api";
 import { useCurrentLocation } from "@/src/lib/location";
+import { useLiveAvailability } from "@/src/lib/availability";
+import { availabilityBadge } from "@/src/lib/availability-badge";
+import { AvailabilityBadge } from "@/src/components/booking-v2/availability-badge";
+import { LocationWarning } from "@/src/components/booking-v2/location-warning";
 import { categoryUsesSlots } from "@/src/lib/slot-categories";
 import { formatInr } from "@/src/lib/booking-v2/pricing";
 import { minShiftMinutes } from "@/src/lib/booking-v2/schedule";
@@ -125,6 +129,7 @@ export function CategoryPageV2({ fallback }: { fallback: ReactNode }) {
 
   const cleaningFlow = useDeepCleaningFlow();
   const { coords } = useCurrentLocation();
+  const availability = useLiveAvailability(coords);
   const { data, isLoading, isError, refetch, isFetching } = useQuery({
     queryKey: queryKeys.categoryTreeAt(coords),
     queryFn: () => categoryTreeApi.tree(coords),
@@ -224,6 +229,13 @@ export function CategoryPageV2({ fallback }: { fallback: ReactNode }) {
               trust={HOURLY_TRUST}
               fallbackEmoji={emojiForCategory(category.name)}
               heading={heading}
+              badge={(() => {
+                if (availability.needsLocation) return <LocationWarning />;
+                const row = availability.rowFor(category.categoryId);
+                return row ? (
+                  <AvailabilityBadge state={availabilityBadge(row)} showDetail />
+                ) : null;
+              })()}
             />
             <CategoryIntroSlot />
 
