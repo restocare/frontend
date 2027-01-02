@@ -19,6 +19,7 @@ import { useCurrentLocation } from "@/src/lib/location";
 import { useLiveAvailability } from "@/src/lib/availability";
 import { availabilityBadge } from "@/src/lib/availability-badge";
 import { AvailabilityBadge } from "@/src/components/booking-v2/availability-badge";
+import { LocationWarning } from "@/src/components/booking-v2/location-warning";
 import { categoryIdForSlug } from "@/lib/category-slugs";
 import { categoryUsesSlots } from "@/src/lib/slot-categories";
 import { isCleaningCategory, subSlugOf } from "@/src/lib/booking-v2/cleaning";
@@ -240,7 +241,13 @@ export function CategoryFlowV2Page({
         <CategoryBanner
           {...banner}
           ctaHref="#services"
-          badge={liveRow ? <AvailabilityBadge state={availabilityBadge(liveRow)} showDetail /> : null}
+          badge={
+            availability.needsLocation ? (
+              <LocationWarning />
+            ) : liveRow ? (
+              <AvailabilityBadge state={availabilityBadge(liveRow)} showDetail />
+            ) : null
+          }
         />
         {intro}
         <CategoryLayout category={category} group={group} />

@@ -14,6 +14,7 @@ import { useCurrentLocation } from "@/src/lib/location";
 import { useLiveAvailability } from "@/src/lib/availability";
 import { availabilityBadge } from "@/src/lib/availability-badge";
 import { AvailabilityBadge } from "@/src/components/booking-v2/availability-badge";
+import { LocationWarning } from "@/src/components/booking-v2/location-warning";
 import { categoryHref } from "@/lib/category-slugs";
 import { useDeepCleaningFlow } from "@/src/lib/deep-cleaning-flow";
 import { isCleaningCategory } from "@/src/lib/booking-v2/cleaning";
@@ -119,6 +120,10 @@ export function PopularCategories(_props: PopularCategoriesProps) {
           ) : categories.length === 0 ? (
             <p className="py-20 text-center text-sm text-gray-500">No categories yet.</p>
           ) : (
+            <>
+            {availability.needsLocation ? (
+              <LocationWarning className="mb-4" />
+            ) : null}
             <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
               {/* Bookable tiles first, coming-soon tiles after — same grid style */}
               {[...availableCategories, ...comingSoonCategories].map((category) => (
@@ -129,6 +134,7 @@ export function PopularCategories(_props: PopularCategoriesProps) {
                 />
               ))}
             </div>
+            </>
           )}
 
           <Link

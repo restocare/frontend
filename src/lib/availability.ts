@@ -19,6 +19,11 @@ export const AVAILABILITY_REFRESH_MS = 30_000;
 export interface LiveAvailability {
   /** True once a snapshot arrived with the switch ON. */
   enabled: boolean;
+  /**
+   * The switch is ON but we have no coordinates: figures would be for all of
+   * NCR, so the pages show a location warning instead of a badge.
+   */
+  needsLocation: boolean;
   rowFor: (categoryId: number) => PublicCategoryAvailability | null;
 }
 
@@ -36,12 +41,15 @@ export function useLiveAvailability(
     retry: 1,
   });
 
+  const located = Boolean(coords);
   return useMemo(() => {
     const byId = new Map<number, PublicCategoryAvailability>();
-    for (const row of data?.categories ?? []) byId.set(row.categoryId, row);
+    if (located) for (const row of data?.categories ?? []) byId.set(row.categoryId, row);
+    const enabled = data?.enabled === true;
     return {
-      enabled: data?.enabled === true,
+      enabled,
+      needsLocation: enabled && !located,
       rowFor: (categoryId: number) => byId.get(categoryId) ?? null,
     };
-  }, [data]);
+  }, [data, located]);
 }

@@ -15,6 +15,7 @@ import { useCurrentLocation } from "@/src/lib/location";
 import { useLiveAvailability } from "@/src/lib/availability";
 import { availabilityBadge } from "@/src/lib/availability-badge";
 import { AvailabilityBadge } from "@/src/components/booking-v2/availability-badge";
+import { LocationWarning } from "@/src/components/booking-v2/location-warning";
 import { LandingHeader } from "@/src/components/landing/landing-header";
 import { Footer } from "@/src/components/landing/footer";
 import {
@@ -268,6 +269,7 @@ function CategoryPageContent() {
               fallbackEmoji={emojiFor(category.name)}
               heading={heading}
               badge={(() => {
+                if (availability.needsLocation) return <LocationWarning />;
                 const row = availability.rowFor(category.categoryId);
                 return row ? (
                   <AvailabilityBadge state={availabilityBadge(row)} showDetail />

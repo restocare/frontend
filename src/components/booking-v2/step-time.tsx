@@ -12,6 +12,7 @@ import { availabilityApi, queryKeys } from "@/src/api/api";
 import { useCurrentLocation } from "@/src/lib/location";
 import { AVAILABILITY_REFRESH_MS } from "@/src/lib/availability";
 import { minutesToClock, slotAvailabilityLine } from "@/src/lib/booking-v2/slot-availability";
+import { LocationWarning } from "./location-warning";
 import type { BookingDraft } from "@/src/lib/booking-v2/draft";
 import { formatInr, gstLabel, nightChargeLabel } from "@/src/lib/booking-v2/pricing";
 import { usePricingRates } from "@/src/lib/booking-v2/use-pricing-rates";
@@ -417,9 +418,18 @@ function SlotAvailability({
   end: number;
 }) {
   // The address picked for this booking wins; before that, the visitor's location.
-  const { coords } = useCurrentLocation();
+  const { coords, loading, detect } = useCurrentLocation();
   const lat = draft.address?.lat ?? coords?.lat;
   const lng = draft.address?.lng ?? coords?.lng;
+  const located = lat != null && lng != null;
+  // Booking is where the location matters most: ask the browser again once
+  // when we still have none (it only prompts if the visitor never answered).
+  const asked = useRef(false);
+  useEffect(() => {
+    if (located || loading || asked.current) return;
+    asked.current = true;
+    detect();
+  }, [located, loading, detect]);
   const query = {
     categoryId: draft.categoryId,
     date,
@@ -436,9 +446,14 @@ function SlotAvailability({
     placeholderData: keepPreviousData,
     retry: 1,
   });
-  const row = data?.enabled ? data.categories.find((c) => c.categoryId === draft.categoryId) : undefined;
+  if (!data?.enabled) return null;
+  const noun = categoryNoun(draft.categoryName);
+  if (!located) {
+    return <LocationWarning what={`how many ${noun}s are free for this slot near you`} className="mt-3" />;
+  }
+  const row = data.categories.find((c) => c.categoryId === draft.categoryId);
   if (!row) return null;
-  const line = slotAvailabilityLine(row.schedule, categoryNoun(draft.categoryName));
+  const line = slotAvailabilityLine(row.schedule, noun);
   return (
     <p
       className={`m-0 mt-3 inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium ring-1 ${SLOT_TONE[line.tone]}`}
