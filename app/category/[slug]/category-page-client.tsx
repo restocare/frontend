@@ -12,6 +12,9 @@ import {
 } from "@/src/api/api";
 import { hourlyTerms, nightPremiumPerHour } from "@/src/lib/booking-v2/hourly-terms";
 import { useCurrentLocation } from "@/src/lib/location";
+import { useLiveAvailability } from "@/src/lib/availability";
+import { availabilityBadge } from "@/src/lib/availability-badge";
+import { AvailabilityBadge } from "@/src/components/booking-v2/availability-badge";
 import { LandingHeader } from "@/src/components/landing/landing-header";
 import { Footer } from "@/src/components/landing/footer";
 import {
@@ -159,6 +162,7 @@ function CategoryPageContent() {
   // Location-scoped, so a category nobody can serve here arrives flagged and
   // with no services — this page then shows the flag instead of an empty list.
   const { coords } = useCurrentLocation();
+  const availability = useLiveAvailability(coords);
   const { data, isLoading, isError } = useQuery({
     queryKey: queryKeys.categoryTreeAt(coords),
     queryFn: () => categoryTreeApi.tree(coords),
@@ -263,6 +267,12 @@ function CategoryPageContent() {
               trust={DEFAULT_TRUST}
               fallbackEmoji={emojiFor(category.name)}
               heading={heading}
+              badge={(() => {
+                const row = availability.rowFor(category.categoryId);
+                return row ? (
+                  <AvailabilityBadge state={availabilityBadge(row)} showDetail />
+                ) : null;
+              })()}
             />
             <CategoryIntroSlot />
 

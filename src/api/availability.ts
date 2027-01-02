@@ -53,6 +53,16 @@ export interface AvailabilityQuery {
   end?: string;
 }
 
+/** The public form: the same trade row without the exact counts. */
+export type PublicCategoryAvailability = Omit<CategoryAvailability, "counts" | "hidden">;
+
+export interface PublicAvailabilitySnapshot {
+  generatedAt: string;
+  /** The admin's Inventory switch. OFF: `categories` is empty and nothing is shown. */
+  enabled: boolean;
+  categories: PublicCategoryAvailability[];
+}
+
 export type AvailabilityOverrideMode = "AUTO" | "MANUAL" | "HIDDEN";
 
 export interface AvailabilityOverride {
@@ -83,6 +93,16 @@ export interface UpsertAvailabilityOverride {
 }
 
 export const availabilityApi = {
+  /** GET /v1/availability — what the storefront shows: bands only, no sign-in. */
+  public: (q: AvailabilityQuery & { categoryId?: number } = {}) =>
+    apiClient
+      .get<PublicAvailabilitySnapshot | { data: PublicAvailabilitySnapshot }>(
+        `/v1/availability${toQueryString({ ...q })}`,
+        { skipAuth: true },
+      )
+      // This route answers in the `{ status, data }` envelope; the admin one does not.
+      .then((r) => ("data" in r && r.data && "enabled" in r.data ? r.data : r) as PublicAvailabilitySnapshot),
+
   /** GET /v1/admin/availability — the computed figures with exact counts. */
   preview: (q: AvailabilityQuery = {}) =>
     apiClient.get<AvailabilitySnapshot>(`/v1/admin/availability${toQueryString({ ...q })}`),

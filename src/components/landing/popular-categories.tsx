@@ -4,8 +4,16 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { motion } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
-import { categoryTreeApi, queryKeys, type CategoryTreeNode } from "@/src/api/api";
+import {
+  categoryTreeApi,
+  queryKeys,
+  type CategoryTreeNode,
+  type PublicCategoryAvailability,
+} from "@/src/api/api";
 import { useCurrentLocation } from "@/src/lib/location";
+import { useLiveAvailability } from "@/src/lib/availability";
+import { availabilityBadge } from "@/src/lib/availability-badge";
+import { AvailabilityBadge } from "@/src/components/booking-v2/availability-badge";
 import { categoryHref } from "@/lib/category-slugs";
 import { useDeepCleaningFlow } from "@/src/lib/deep-cleaning-flow";
 import { isCleaningCategory } from "@/src/lib/booking-v2/cleaning";
@@ -70,6 +78,8 @@ export function PopularCategories(_props: PopularCategoriesProps) {
     queryKey: queryKeys.categoryTreeAt(coords),
     queryFn: () => categoryTreeApi.tree(coords),
   });
+  // Live staff availability per trade (Inventory switch); null rows = no pill.
+  const availability = useLiveAvailability(coords);
 
   const categories = data ?? [];
   // Bookable tiles up top; unavailable categories move to a separate
@@ -112,7 +122,11 @@ export function PopularCategories(_props: PopularCategoriesProps) {
             <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
               {/* Bookable tiles first, coming-soon tiles after — same grid style */}
               {[...availableCategories, ...comingSoonCategories].map((category) => (
-                <CategoryTile key={category.categoryId} category={category} />
+                <CategoryTile
+                  key={category.categoryId}
+                  category={category}
+                  availability={availability.rowFor(category.categoryId)}
+                />
               ))}
             </div>
           )}
@@ -164,8 +178,15 @@ export function PopularCategories(_props: PopularCategoriesProps) {
   );
 }
 
-function CategoryTile({ category }: { category: CategoryTreeNode }) {
+function CategoryTile({
+  category,
+  availability,
+}: {
+  category: CategoryTreeNode;
+  availability: PublicCategoryAvailability | null;
+}) {
   const hasImage = Boolean(category.profileImage);
+  const badge = availability ? availabilityBadge(availability) : null;
   const cleaningPicker = useDeepCleaningFlow() === 2 && isCleaningCategory(category.name);
   const [pickerOpen, setPickerOpen] = useState(false);
   // Two ways to be "coming soon": not published anywhere yet, or published but
@@ -228,6 +249,7 @@ function CategoryTile({ category }: { category: CategoryTreeNode }) {
       <p className="line-clamp-2 text-xs font-semibold leading-tight text-gray-700 transition-colors group-hover:text-gray-900">
         {category.name}
       </p>
+      <AvailabilityBadge state={badge} size="sm" />
     </>
   );
 

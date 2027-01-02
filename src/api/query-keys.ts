@@ -70,6 +70,12 @@ export const queryKeys = {
       "categoryTree",
       coords ? `${coords.lat.toFixed(3)},${coords.lng.toFixed(3)}` : "all",
     ] as const,
+  /** Public staff availability, scoped like the tree: one answer per ~100 m cell. */
+  availabilityAt: (coords?: { lat: number; lng: number } | null) =>
+    [
+      "availability",
+      coords ? `${coords.lat.toFixed(3)},${coords.lng.toFixed(3)}` : "all",
+    ] as const,
   banners: ["banners"] as const,
   bannersActive: ["banners", "active"] as const,
   brands: ["brands"] as const,
